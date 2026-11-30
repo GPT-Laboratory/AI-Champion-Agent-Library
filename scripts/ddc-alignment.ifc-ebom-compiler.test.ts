@@ -44,6 +44,9 @@ function render(rows: ClassRow[], untied: string[]): string {
     '## Rules not tied to data',
     untied.length ? untied.join('\n') : 'none',
     '',
+    '## Fact repairs',
+    'none',
+    '',
     '## Totals',
     TOTALS_LINE,
   ].join('\n')

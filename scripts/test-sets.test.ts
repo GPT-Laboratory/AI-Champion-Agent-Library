@@ -4,8 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { OUT_DIR, testSets } from './make-test-sets'
-import { RESULT_COLS, classRows, parseUpload } from '../src/lib/ebom/ebomJoin'
+import { MESS, OUT_DIR, testSets } from './make-test-sets'
+import { RESULT_COLS, classRows, parseUpload, sameCell } from '../src/lib/ebom/ebomJoin'
+import { applyRepairs, checkRepair, checkRepairs, factsToCheck } from '../src/lib/ebom/repairs'
 import { checkRuleResult, noteLookups, parseRuleInput } from '../src/lib/rules/ruleCheck'
 import { spliceRules } from '../src/lib/rules/splice'
 import { matchLines, parseSourcingInput, prepareSourcingUpload } from '../src/lib/sourcing/mbomCheck'
@@ -96,5 +97,49 @@ describe('data/test-sets', () => {
     expect(r).toHaveLength(30)
     expect(new Set(r.map((x) => x.status))).toEqual(new Set(['matched', 'ambiguous', 'no-match']))
     expect(prepareSourcingUpload(text)!.note).toMatch(/^tool step: 30 E-BOM lines matched against 16 catalog rows/)
+  })
+})
+
+describe('the messy set: fact repairs are what the E-BOM agent is for', () => {
+  const sets = testSets()
+  const messy = parseUpload(sets['element-facts-with-rules-messy.txt'])
+  const medium = classRows(parseUpload(sets['element-facts-with-rules-medium.txt']))
+  const repairs = MESS.filter((m) => m.repair !== '(none)').map((m) => ({ token: m.token, field: m.field, given: m.given, value: m.repair }))
+
+  it('without repairs the tool alone bills 5190 m and three elements a rule excludes', () => {
+    const raw = new Map(classRows(messy).map((r) => [r.token, r]))
+    expect(raw.get('E-019')).toMatchObject({ outcome: 'bill', qty: '5190' })
+    for (const t of ['E-009', 'E-044', 'E-045']) expect(raw.get(t)?.outcome, t).toBe('bill')
+  })
+
+  it('the tool flags every cell a lookup can tell is unreadable; type and system variants are left to the agent', () => {
+    const flagged = factsToCheck(messy).map((f) => `${f.token} ${f.field}`)
+    const lookup = MESS.filter((m) => !['type_name', 'system'].includes(m.field)).map((m) => `${m.token} ${m.field}`)
+    expect(flagged).toEqual(expect.arrayContaining(lookup))
+    expect(flagged).toContain('E-042 size_mm') // the support has no size at all
+    for (const m of MESS.filter((x) => ['type_name', 'system'].includes(x.field))) expect(flagged).not.toContain(`${m.token} ${m.field}`)
+  })
+
+  it('every key repair passes the check; a nearest-looking or invented value is refused', () => {
+    expect(checkRepairs(messy, repairs).filter((r) => r.problem !== null)).toEqual([])
+    expect(checkRepair(messy, { token: 'E-041', field: 'size_mm', value: '300' })).toMatch(/not a size_mm the data uses/)
+    expect(checkRepair(messy, { token: 'E-043', field: 'loc_block', value: 'K6' })).toMatch(/not a loc_block the data uses/)
+    expect(checkRepair(messy, { token: 'E-019', field: 'stated_length_m', value: '5.19' })).toMatch(/can only be cleared/)
+    expect(checkRepair(messy, { token: 'E-002', field: 'ifc_class', given: 'IfcDuctFitting', value: 'IfcDuctFitting' })).toMatch(/the cell is/)
+  })
+
+  it('after the key repairs: the outcome of the key for every row, and the medium rows back for E-001 to E-040', () => {
+    const after = classRows(parseUpload(applyRepairs(sets['element-facts-with-rules-messy.txt'], repairs)))
+    const byToken = new Map(after.map((r) => [r.token, r]))
+    for (const m of MESS) expect(`${byToken.get(m.token)?.outcome} ${byToken.get(m.token)?.rule}`, m.token).toBe(m.after)
+    for (const want of medium) {
+      const got = byToken.get(want.token)!
+      if (want.token === 'E-019') expect([got.outcome, got.designation, sameCell(got.qty, want.qty)]).toEqual([want.outcome, want.designation, true])
+      else expect(got, want.token).toEqual(want)
+    }
+  })
+
+  it('the key file lists the MESS rows', () => {
+    expect(sets['element-facts-messy.repairs.csv'].split('\n').filter((l) => /^E-\d+,/.test(l))).toHaveLength(MESS.length)
   })
 })

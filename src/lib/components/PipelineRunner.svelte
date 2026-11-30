@@ -8,13 +8,17 @@
   import type { JobCheck } from '$lib/tryItOutCheck'
   import { XLSX_MIME } from '$lib/xlsx'
   import ResultView from './ResultView.svelte'
+  import { parseUpload } from '$lib/ebom/ebomJoin'
+  import { applyRepairs, checkRepairs, parseRepairLines, parseRepairTable, repairLine } from '$lib/ebom/repairs'
   import {
     differingTokens,
+    ebomLinesCsv,
     ebomUpload,
     existingRules,
     readCsv,
     rulesOfResult,
     sourcingInput,
+    sourcingUpload,
     type RowsSource,
     type RulesChoice,
     type SourcingHandOver,
@@ -66,8 +70,38 @@
   // Gate 2 hands over the tool's class rows unless the visitor picks the agent's (they differ when the agent slipped).
   let rowsFrom = $state<RowsSource>('tool')
   let differing = $derived(ebomInput !== null && ebomResult !== null ? differingTokens(ebomInput, ebomResult) : null)
+  // Gate 2, fact repairs: the E-BOM agent's proposals, editable; the tool checks each line and applies the accepted
+  // ones to the input before it works out its class rows (only with the tool's rows: the agent's are as it wrote them).
+  let repairsText = $state('')
+  let repairCheck = $derived.by(() => {
+    if (ebomInput === null) return { accepted: [], refused: [] as string[] }
+    const { repairs, problems } = parseRepairLines(repairsText)
+    let checked: ReturnType<typeof checkRepairs> = []
+    try {
+      checked = checkRepairs(parseUpload(ebomInput), repairs)
+    } catch {
+      return { accepted: [], refused: ['the E-BOM input cannot be read'] }
+    }
+    return {
+      accepted: checked.filter((c) => c.problem === null).map((c) => c.repair),
+      refused: [...problems, ...checked.filter((c) => c.problem !== null).map((c) => `${repairLine(c.repair)}: ${c.problem}`)],
+    }
+  })
+  let repairedInput = $derived(ebomInput === null ? null : applyRepairs(ebomInput, repairCheck.accepted))
   let handover: SourcingHandOver | null = $derived(
-    ebomInput !== null && ebomResult !== null ? sourcingInput(ebomInput, ebomResult, p.mapping, p.catalog, '3', rowsFrom) : null,
+    ebomInput !== null && ebomResult !== null
+      ? sourcingInput(rowsFrom === 'tool' ? repairedInput! : ebomInput, ebomResult, p.mapping, p.catalog, '3', rowsFrom)
+      : null,
+  )
+  // Gate 2, the E-BOM lines for Product Sourcing, editable like the rules at gate 1. Reset when the lines change.
+  let linesText = $state('')
+  $effect(() => {
+    linesText = handover && handover.text ? ebomLinesCsv(handover.lines) : ''
+  })
+  let finalUpload = $derived(
+    handover && handover.text
+      ? sourcingUpload(linesText, p.catalog, handover.text.split('\n')[0])
+      : null,
   )
   // What step 3 matches against, shown before the run and at gate 2: the designation mapping and the catalog excerpt.
   const productData = ['## DESIGNATION MAPPING', p.mapping.trim(), '## CATALOG EXCERPT', p.catalog.trim()].join('\n')
@@ -162,14 +196,16 @@
     }
     ebomResult = mainResult(runs[1])!
     rowsFrom = 'tool'
+    repairsText = (parseRepairTable(ebomResult) ?? []).map(repairLine).join('\n')
     phase = 'gate2'
   }
 
   /** Gate 2 approved: the sourcing agent runs on the E-BOM lines the tool joined and mapped. */
   async function toSourcing() {
-    if (!handover?.text) return
+    if (!finalUpload?.text) return
+    const text = finalUpload.text
     phase = 'running'
-    const ok = await runStep(2, p.steps[2].task, 'ebom-lines-and-catalog.txt', handover.text)
+    const ok = await runStep(2, p.steps[2].task, 'ebom-lines-and-catalog.txt', text)
     phase = ok ? 'done' : 'stopped'
   }
 
@@ -181,6 +217,7 @@
     ebomInput = null
     ebomResult = null
     rowsFrom = 'tool'
+    repairsText = ''
     phase = 'input'
   }
 
@@ -395,6 +432,25 @@
       {:else}
         <p class="mt-2">The agent’s E-BOM class rows match the tool’s on every cell.</p>
       {/if}
+      {#if rowsFrom === 'tool'}
+        <label for="pipeline-repairs" class="mt-3 block text-xs font-semibold text-gray-700">
+          Fact repairs proposed by the E-BOM agent ({repairCheck.accepted.length} accepted by the tool), applied before the tool works out its class rows; edit or delete lines, one per line
+        </label>
+        <textarea
+          id="pipeline-repairs"
+          rows={Math.max(2, repairsText.split('\n').length + 1)}
+          disabled={phase !== 'gate2'}
+          placeholder="No repairs. Shape: E-006: loc_block = K4 (block named by its title)"
+          class="mt-1 w-full rounded border border-gray-500 bg-white px-3 py-2 font-mono text-xs text-gray-900 focus-visible:ring-2 focus-visible:ring-indigo-600"
+          value={repairsText}
+          oninput={(e) => (repairsText = e.currentTarget.value)}
+        ></textarea>
+        {#if repairCheck.refused.length > 0}
+          <ul class="mt-1 list-disc pl-5 text-xs text-red-700" data-testid="gate2-refused">
+            {#each repairCheck.refused as r}<li>Not applied: {r}</li>{/each}
+          </ul>
+        {/if}
+      {/if}
       {#if handover && handover.problems.length > 0}
         <p class="mt-2 text-sm text-red-700" role="alert">Nothing can be handed over: {handover.problems.join('; ')}</p>
       {:else if handover}
@@ -413,14 +469,30 @@
       {#if handover && handover.text}
         <details class="mt-2">
           <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the Product Sourcing input: these lines and the catalog excerpt they are matched against ({catalogRows} products)</summary>
-          <ResultView text={handover.text} mode="input" label="Product Sourcing input handed over" />
+          <ResultView text={finalUpload?.text || handover.text} mode="input" label="Product Sourcing input handed over" />
         </details>
       {/if}
       <details class="mt-2">
         <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the designation mapping (designation to product class, size and material)</summary>
         <ResultView text={`## DESIGNATION MAPPING\n${p.mapping.trim()}`} mode="input" label="Pipeline designation mapping" />
       </details>
-      {#if phase === 'gate2' && handover && handover.text}
+      {#if handover && handover.text}
+        <label for="pipeline-lines" class="mt-3 block text-xs font-semibold text-gray-700">
+          E-BOM lines for Product Sourcing (CSV); edit if needed (changing the repairs or the rows resets them)
+        </label>
+        <textarea
+          id="pipeline-lines"
+          rows={linesText.split('\n').length + 1}
+          disabled={phase !== 'gate2'}
+          class="mt-1 w-full rounded border border-gray-500 bg-white px-3 py-2 font-mono text-xs text-gray-900 focus-visible:ring-2 focus-visible:ring-indigo-600"
+          value={linesText}
+          oninput={(e) => (linesText = e.currentTarget.value)}
+        ></textarea>
+        {#if finalUpload && finalUpload.problems.length > 0}
+          <p class="mt-1 text-sm text-red-700" role="alert">{finalUpload.problems.join('; ')}</p>
+        {/if}
+      {/if}
+      {#if phase === 'gate2' && finalUpload && finalUpload.text}
         <button
           type="button"
           onclick={toSourcing}

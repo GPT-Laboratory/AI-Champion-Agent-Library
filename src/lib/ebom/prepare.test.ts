@@ -33,7 +33,7 @@ describe('prepareEbomUpload', () => {
     expect(untied(r.text)).toEqual(['rules:3: Insulation of cold-water pipes is billed by the insulation contractor'])
     expect(r.text).toContain('## RULES\nrules:1: system = SYN-SPRINKLER')
     expect(r.note).toBe(
-      'tool step: excluded_by, block_known, catalogue_match and qty_source worked out for 11 elements from 2 rules (excluded: E-05 rules:2, E-06 rules:1); 1 not tied to data; class rows written for the model to copy: 3 bill, 2 exclude, 6 review',
+      'tool step: excluded_by, block_known, catalogue_match and qty_source worked out for 11 elements from 2 rules (excluded: E-05 rules:2, E-06 rules:1); 1 not tied to data; 1 fact to check; class rows written for the model to copy: 3 bill, 2 exclude, 6 review',
     )
   })
 

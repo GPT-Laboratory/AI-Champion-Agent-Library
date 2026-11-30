@@ -1,0 +1,76 @@
+# SYNTHETIC TEST SET (messy) - invented data for an invented building, not from any real project; SYN designations are invented
+# Messy element facts, as a real export can write them: blocks by title, sizes with units, Finnish names, IFC proxies, a length in mm; no scope rules
+## BLOCKS
+block_id,discipline,tab,title
+K1,IV,1st floor,Staircase A apartments
+K2,IV,Basement,Storage rooms
+K3,LVV,1st floor,Staircase A apartments
+K4,IV,Roof,Machine room
+K5,LVV,Basement,Technical room
+## CATALOGUE
+name,unit,ifc_class,geom_family,size_mm,discipline
+SYN Round duct 100,m,IfcDuctSegment,straight,100,IV
+SYN Round duct 125,m,IfcDuctSegment,straight,125,IV
+SYN Round duct 160,m,IfcDuctSegment,straight,160,IV
+SYN Round duct 200,m,IfcDuctSegment,straight,200,IV
+SYN Round duct 250,m,IfcDuctSegment,straight,250,IV
+SYN Bend 100,kpl,IfcDuctFitting,bend,100,IV
+SYN Bend 125,kpl,IfcDuctFitting,bend,125,IV
+SYN Bend 160,kpl,IfcDuctFitting,bend,160,IV
+SYN Tee 160,kpl,IfcDuctFitting,tee,160,IV
+SYN Tee 250,kpl,IfcDuctFitting,tee,250,IV
+SYN Tee 250 reducing,kpl,IfcDuctFitting,tee,250,IV
+SYN Exhaust valve 100,kpl,IfcAirTerminal,solid,100,IV
+SYN Exhaust valve 125,kpl,IfcAirTerminal,solid,125,IV
+SYN Supply valve 125,kpl,IfcAirTerminal,solid,125,IV
+SYN Copper pipe 15,m,IfcPipeSegment,straight,15,LVV
+SYN Copper pipe 22,m,IfcPipeSegment,straight,22,LVV
+SYN Steel pipe 20,m,IfcPipeSegment,straight,20,LVV
+SYN Steel pipe 25,m,IfcPipeSegment,straight,25,LVV
+## ELEMENTS
+token,ifc_class,type_name,system,size_mm,geom_family,stated_length_m,geom_centreline_m,geom_check,loc_block
+E-001,IfcPipeSegment,Steel pipe,HEATING-1,20,straight,1.02,1.020,agree,K3
+E-002,IfcBuildingElementProxy,Bend,SUPPLY-1,100,bend,,0.420,agree,K1
+E-003,IfcAirTerminal,Exhaust valve,EXHAUST-1,100,solid,,0.800,agree,K2
+E-004,IfcDuctSegment,Round duct,EXHAUST-1,200,straight,0.46,0.460,agree,K4
+E-005,IfcPipeSegment,Copper pipe,SYN-SPRINKLER,28,straight,3.87,0,agree,K5
+E-006,IfcDuctSegment,Round duct,EXHAUST-1,100,straight,5.97,5.970,agree,Machine room
+E-007,IfcPipeSegment,Steel pipe,HEATING-1,25,straight,5.65,5.650,agree,K5
+E-008,IfcDuctSegment,Round duct,EXHAUST-1,315,straight,3.48,3.480,agree,K4
+E-009,IfcPipeSegment,Copper pipe,SYN-SPRINKLR,15,straight,5.96,5.960,agree,K3
+E-010,IfcDuctSegment,Round duct,EXHAUST-2,125,straight,,4.330,agree,K4
+E-011,IfcDuctFitting,Bend,SUPPLY-1,100,bend,,0.150,agree,K1
+E-012,IfcPipeSegment,Steel pipe,HEATING-1,20,straight,0.40,0.400,agree,K5
+E-013,IfcPipeSegment,Copper pipe,COLD-WATER-1,22 mm,straight,0.94,0.940,agree,K5
+E-014,IfcDuctSegment,Round duct,EXHAUST-1,Ø160,straight,,5.180,agree,K2
+E-015,IfcPipeSegment,Steel pipe,HEATING-1,25,straight,3.01,3.010,agree,K3
+E-016,IfcDuctSegment,Round duct,EXHAUST-1,315,straight,,3.660,agree,K4
+E-017,IfcAirTerminal,Exhaust valve,EXHAUST-2,100,solid,,0.100,differ,K1
+E-018,IfcDuctSegment,Round duct,SUPPLY-1,250,straight,5.94,5.940,none,K1
+E-019,IfcDuctSegment,Round duct,EXHAUST-1,100,straight,5190,5.190,agree,K2
+E-020,IfcAirTerminal,Exhaust valve,EXHAUST-2,125,solid,,0.900,agree,K4
+E-021,IfcDuctFitting,Bend,SUPPLY-1,160,bend,,0.210,agree,Storage rooms
+E-022,IfcAirTerminal,Exhaust valve,EXHAUST-1,125,solid,,0.820,agree,K2
+E-023,IfcDuctFitting,Bend,SUPPLY-1,160,bend,,0.900,agree,K2
+E-024,IfcAirTerminal,Supply valve,SUPPLY-1,160,solid,,0.220,agree,K2
+E-025,IfcDuctFitting,Tee,SUPPLY-1,160,tee,,0.230,agree,K4
+E-026,IfcDuctFitting,Tee,SUPPLY-1,160,tee,,0.750,agree,K2
+E-027,IfcDuctSegment,Round duct,SYN-KITCHEN-HOOD,200,straight,,5.780,agree,K1
+E-028,IfcDuctSegment,Round duct,EXHAUST-1,100,straight,3.01,3.010,none,K4
+E-029,IfcAirTerminal,Exhaust valve,EXHAUST-2,125,solid,,0.100,differ,K4
+E-030,IfcDuctFitting,Bend,EXHAUST-1,160,bend,,0.370,agree,K4
+E-031,IfcDuctFitting,Tee,EXHAUST-2,160,tee,,0.710,differ,K2
+E-032,IfcDuctFitting,Tee,EXHAUST-2,160,T-branch,,0.610,agree,K1
+E-033,IfcDuctFitting,Bend,SUPPLY-1,100,bend,,0.470,agree,K1
+E-034,IfcDuctFitting,Tee,EXHAUST-2,160,tee,,0.330,agree,K4
+E-035,IfcDuctFitting,Tee,SUPPLY-1,250,tee,,0.320,agree,K2
+E-036,IfcPipeSegment,Steel pipe,HEATING-1,25,straight,,5.190,agree,Staircase A apartments
+E-037,IfcAirTerminal,Exhaust valve,EXHAUST-1,100,solid,,0.590,agree,review
+E-038,IfcPipeSegment,Copper pipe,COLD-WATER-1,28,straight,,5.600,agree,K3
+E-039,IfcDuctSegment,Temporary duct,EXHAUST-2,250,straight,,3.890,agree,K4
+E-040,IfcDuctSegment,Pyöreä kanava,EXHAUST-1,100,straight,,4.480,agree,K1
+E-041,IfcDuctSegment,Round duct,EXHAUST-1,Ø300,straight,2.40,2.400,agree,K1
+E-042,IfcBuildingElementProxy,Kannake,HEATING-1,,solid,,0.050,agree,K3
+E-043,IfcDuctSegment,Round duct,SUPPLY-1,125,straight,1.20,1.200,agree,Staircase B
+E-044,IfcDuctSegment,Väliaikainen kanava,EXHAUST-2,250,straight,,2.600,agree,K1
+E-045,IfcPipeSegment,Copper pipe,Sprinkler,15,straight,2.10,2.100,agree,K3

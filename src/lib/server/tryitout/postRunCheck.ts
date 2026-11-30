@@ -10,6 +10,7 @@
 
 import { RESULT_COLS } from '$lib/ebom/ebomJoin'
 import { checkEbomResult, hasResultTable } from '$lib/ebom/ebomCheck'
+import { joinLines } from '$lib/ebom/ebomJoin'
 import { runCli as warrantyCli } from '$lib/warranty/resultCheck'
 import { runCli as leadTimeCli } from '$lib/procurement/resultCheck'
 import { runCli as deliveryCli } from '$lib/delivery/resultCheck'
@@ -137,6 +138,33 @@ export function ebomWorkbook(
       ],
     },
   ]
+  if (check.repairs && check.repairs.length > 0) {
+    sheets.push({
+      name: 'Fact repairs',
+      rows: [
+        ['Token', 'Field', 'Given', 'Proposed', 'Reason', 'Tool check'],
+        ...check.repairs.map(({ repair: r, problem }) => [r.token, r.field, r.given ?? '', r.value, r.reason ?? '', problem === null ? 'accepted' : `refused: ${problem}`]),
+      ],
+    })
+  }
+  if (check.afterRepairs) {
+    sheets.push({
+      name: 'E-BOM after repairs',
+      rows: [
+        ['Block', 'Block title', 'Designation', 'Unit', 'Measured', 'Billed', 'Elements', 'Rounded up to whole sticks'],
+        ...joinLines(check.afterRepairs, stickM).map((l) => [
+          l.block,
+          titles[l.block] ?? '',
+          l.designation,
+          l.unit,
+          cellValue(l.measured),
+          cellValue(l.billed),
+          l.elements,
+          l.stick_rounded ? `yes (${stickM} m)` : 'no',
+        ]),
+      ],
+    })
+  }
   const review = parseDocument(resultText).find((b) => b.kind === 'table' && /review items/i.test(b.title ?? ''))
   if (review && review.kind === 'table') sheets.push({ name: 'Review items', rows: [review.header, ...review.rows.map((r) => r.map(cellValue))] })
   sheets.push({
@@ -177,15 +205,20 @@ export const ebomJoinCheck: PostRunCheck = ({ task, upload, files }) => {
       findings: [],
     }
   }
+  const repairs = r.repairs ?? []
+  const refused = repairs.filter((x) => x.problem !== null).length
+  const contract = r.problems.length - refused
   let summary: string
   if (r.code === 0) summary = 'helper check: the class rows match the ebom-join helper on every cell'
   else {
     const parts = [
-      r.problems.length ? plural(r.problems.length, 'contract problem') : '',
+      contract ? plural(contract, 'contract problem') : '',
       r.diffs.length ? `${plural(r.diffs.length, 'mismatch', 'mismatches')} with the ebom-join helper` : '',
+      refused ? plural(refused, 'refused fact repair') : '',
     ].filter(Boolean)
     summary = `helper check: ${parts.join(', ')} (details in ${EBOM_CHECK_FILE})`
   }
+  if (repairs.length) summary += `; ${plural(repairs.length, 'fact repair')} proposed, ${repairs.length - refused} accepted and applied by the tool`
   const xlsx = ebomWorkbook(r, resultText, summary.replace(/^helper check: /, ''))
   return {
     file: EBOM_CHECK_FILE,

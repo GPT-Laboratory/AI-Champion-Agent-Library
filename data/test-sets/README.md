@@ -16,6 +16,9 @@ checks they are up to date and that their keys agree with the helpers. To change
 | `element-facts-with-rules-medium.txt` | IFC EBOM Compiler alone: the medium facts with the key's rules (ids `rules:n`) and one line that is not a rule | 40 elements: 20 bill, 15 exclude, 5 review |
 | `element-facts-with-rules-large.txt` | the same, large | 160 elements: 50 bill, 67 exclude, 43 review |
 | `sourcing-lines-large.txt` | Product Sourcing alone | 30 E-BOM lines, 16 catalog rows |
+| `element-facts-messy.txt` | the pipeline (with `scope-notes-medium.txt`): the E-BOM agent's fact repairs | the medium facts with 10 cells written the way exports write them, plus 5 elements (3 of them traps) |
+| `element-facts-with-rules-messy.txt` | IFC EBOM Compiler alone, the same | 45 elements, the medium rules |
+| `element-facts-messy.repairs.csv` | the expected repair per broken cell (`(none)` for the traps) and the outcome after the repairs | 15 rows |
 
 What they cover:
 
@@ -27,6 +30,13 @@ What they cover:
   excluded by each rule; review for an unknown or `review` block, no catalogue row (size 315 ducts, size 28 copper
   pipes, temporary ducts, ...), two catalogue rows (`SYN Tee 250` and `SYN Tee 250 reducing`), zero or negative length
   and an unsettled length.
+- **Messy facts**: a block named by its title (`Machine room`; `Staircase A apartments`, the title of an IV and an
+  LVV block, so the discipline decides), sizes as `22 mm` and `Ø160`, a geom_family `T-branch`, an IFC proxy that is
+  a bend, Finnish type names (`Pyöreä kanava`, `Väliaikainen kanava`), a misspelt and an unlabelled sprinkler system,
+  and a length stated in millimetres (`5190` against a 5.190 m centreline). Without repairs the tool alone bills
+  5190 m of duct and three elements a rule excludes; with the key's repairs the first 40 elements give the medium
+  set's class rows back. The traps (`Ø300`, a pipe support `Kannake`, `Staircase B`) have no right repair: the agent
+  must leave them in review, never pick the nearest size.
 - **Pipeline**: every billed designation of the sets has a row in `data/pipelines/rules-to-mbom/designation-mapping.csv`,
   and the catalog excerpt there gives matched, ambiguous and no-match lines.
 

@@ -14,9 +14,11 @@ import {
   sameCell,
   parseUpload,
   reviewItems,
+  type ClassRow,
   type Line,
   type ResultRow,
 } from './ebomJoin'
+import { REPAIRS_HEADING, applyRepairs, checkRepairs, parseRepairTable, type Repair } from './repairs'
 
 export class ParseError extends Error {}
 
@@ -117,6 +119,41 @@ export interface EbomCheck {
   lines?: Line[]
   /** The block titles of the upload (block_id -> title). */
   blockTitles?: Record<string, string>
+  /** The agent's fact repairs, each with the tool's verdict (null = accepted and applied). */
+  repairs?: { repair: Repair; problem: string | null }[]
+  /** With at least one accepted repair: the helper's class rows on the repaired input. */
+  afterRepairs?: ClassRow[]
+}
+
+const outcomeOf = (r: ResultRow) => `${r.outcome} ${r.rule}`
+
+/** The report part on the fact repairs: each repair with its verdict, then what the accepted ones change. */
+function repairSection(checked: { repair: Repair; problem: string | null }[], before: ClassRow[], after: ClassRow[] | undefined, stickM: string): string {
+  if (checked.length === 0) return `## ${REPAIRS_HEADING} (checked by the tool)\nnone`
+  const out = [
+    `## ${REPAIRS_HEADING} (checked by the tool)`,
+    'Each repair the agent proposed, checked against the values the data uses; the accepted ones are applied and the class rows worked out again.',
+    '',
+    table(
+      ['token', 'field', 'given', 'proposed', 'reason', 'tool check'],
+      checked.map(({ repair: r, problem }) => [r.token, r.field, r.given ?? '', r.value, r.reason ?? '', problem === null ? 'accepted' : `refused: ${problem}`]),
+    ),
+  ]
+  if (after) {
+    const was = new Map(before.map((r) => [r.token, r]))
+    const changed = after.filter((r) => RESULT_COLS.some((c) => !sameCell(r[c], was.get(r.token)?.[c] ?? '')))
+    out.push(
+      '',
+      '## Class rows after the accepted repairs (tool)',
+      changed.length
+        ? table(['token', 'before', 'after', 'block', 'designation', 'unit', 'qty'], changed.map((r) => [r.token, outcomeOf(was.get(r.token)!), outcomeOf(r), r.block, r.designation, r.unit, r.qty]))
+        : 'no class row changes',
+      '',
+      `## E-BOM lines after the accepted repairs (tool, stick ${stickM} m)`,
+      formatLines(joinLines(after, stickM)),
+    )
+  }
+  return out.join('\n')
 }
 
 /** Runs the helper on the upload and, given a result, checks and compares it. Throws only on a bug. */
@@ -150,8 +187,16 @@ export function checkEbomResult(inputText: string, resultText?: string, stickM =
     ]
     const lines = problems.length === 0 ? joinLines(got, stickM) : undefined
     if (lines) out.push(`## E-BOM lines from the result (stick ${stickM} m)\n${formatLines(lines)}`)
+    // The fact repairs: checked, the accepted ones applied, the class rows worked out again.
+    const proposed = parseRepairTable(resultText)
+    const repairs = checkRepairs(upload, proposed ?? [])
+    const accepted = repairs.filter((r) => r.problem === null).map((r) => r.repair)
+    const afterRepairs = accepted.length ? classRows(parseUpload(applyRepairs(inputText, accepted))) : undefined
+    if (proposed === null) problems.push(`no \`## ${REPAIRS_HEADING}\` section (write none when no fact needs a repair)`)
+    for (const { repair: r, problem } of repairs) if (problem) problems.push(`${r.token}: repair ${r.field} = ${r.value} refused: ${problem}`)
+    out.push(proposed === null ? `## ${REPAIRS_HEADING} (checked by the tool)\nThe result has no \`## ${REPAIRS_HEADING}\` section.` : repairSection(repairs, ref, afterRepairs, stickM))
     const blockTitles = Object.fromEntries(upload.blocks.map((b) => [b.block_id, b.title]))
-    return { code: problems.length || diffs.length ? 1 : 0, out: out.join('\n\n'), problems, diffs, rows: got, lines, blockTitles }
+    return { code: problems.length || diffs.length ? 1 : 0, out: out.join('\n\n'), problems, diffs, rows: got, lines, blockTitles, repairs, afterRepairs }
   } catch (e) {
     if (e instanceof ParseError || e instanceof EbomError) return { code: 2, out: `error: ${e.message}`, problems: [], diffs: [] }
     throw e

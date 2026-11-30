@@ -8,6 +8,7 @@
 import { EbomError, checkOutcomes, classRows, compareRows, joinLines, parseUpload, type Line, type ResultRow } from '../ebom/ebomJoin'
 import { ParseError, parseResultTable } from '../ebom/ebomCheck'
 import { rulesBlockOf, spliceRules, type SpliceMode } from '../rules/splice'
+import { ParseError as SourcingParseError, parseSourcingInput } from '../sourcing/mbomCheck'
 
 /** What to do with the rules the element facts already have: add the new ones, replace them, or use only those. */
 export type RulesChoice = SpliceMode | 'mine'
@@ -161,16 +162,40 @@ export function sourcingInput(
   if (out.length === 0) {
     return { ...none(lines.length ? ['no billed E-BOM line has a product mapping'] : ['the E-BOM has no billed line to source']), unmapped }
   }
+  const label = `# SYNTHETIC SAMPLE - E-BOM lines handed over by the pipeline: one line per block and designation, joined by the ebom-join tool from the ${rowsFrom === 'tool' ? "tool's own" : "E-BOM agent's"} class rows (metres rounded up to whole sticks), mapped to product class, size and material`
+  const up = sourcingUpload(ebomLinesCsv(out), catalogCsv, label)
+  return { text: up.text, lines: out, unmapped, problems: up.problems }
+}
+
+export const EBOM_LINES_HEADER = 'line_id,description,req_class,req_dn,req_material,qty,unit'
+
+/** The E-BOM lines as the CSV gate 2 shows for editing (header first). */
+export function ebomLinesCsv(lines: SourcingLine[]): string {
+  return [EBOM_LINES_HEADER, ...lines.map((l) => [l.line_id, `${l.designation} in ${l.block}`, l.req_class, l.req_dn, l.req_material, l.qty, l.unit].join(','))].join('\n')
+}
+
+/**
+ * The sourcing agent's upload from E-BOM lines (CSV with header, possibly edited at gate 2) and the catalog excerpt,
+ * read back with the sourcing helper's own parser: what it cannot read is a problem, and nothing is handed over.
+ */
+export function sourcingUpload(linesCsv: string, catalogCsv: string, label: string): { text: string; problems: string[] } {
   const catalog = readCsv(catalogCsv)
+  const lines = linesCsv.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'))
   const text = [
-    `# SYNTHETIC SAMPLE - E-BOM lines handed over by the pipeline: one line per block and designation, joined by the ebom-join tool from the ${rowsFrom === 'tool' ? "tool's own" : "E-BOM agent's"} class rows (metres rounded up to whole sticks), mapped to product class, size and material`,
+    label,
     ...catalog.labels,
     '## E-BOM',
-    'line_id,description,req_class,req_dn,req_material,qty,unit',
-    ...out.map((l) => [l.line_id, `${l.designation} in ${l.block}`, l.req_class, l.req_dn, l.req_material, l.qty, l.unit].join(',')),
+    ...lines,
     '## CATALOG EXCERPT',
     catalog.header.join(','),
     ...catalog.rows.map((r) => catalog.header.map((h) => r[h]).join(',')),
   ].join('\n')
-  return { text: `${text}\n`, lines: out, unmapped, problems: [] }
+  try {
+    const input = parseSourcingInput(text)
+    if (input.lines.length === 0) return { text: '', problems: ['the E-BOM has no line'] }
+  } catch (e) {
+    if (e instanceof SourcingParseError) return { text: '', problems: [`the E-BOM lines cannot be read: ${e.message}`] }
+    throw e
+  }
+  return { text: `${text}\n`, problems: [] }
 }

@@ -136,6 +136,46 @@ describe('PipelineRunner', () => {
     expect(submitted[2].text).toContain("joined by the ebom-join tool from the tool's own class rows")
   })
 
+  it('gate 2 on messy data: the agent\u2019s fact repairs are checked and applied, the E-BOM lines are editable', async () => {
+    const MESSY = read('data/test-sets/element-facts-messy.txt')
+    ebomAnswer = (upload) =>
+      `${ebomResult(upload)}\n## Fact repairs\n${table(['token', 'field', 'given', 'proposed', 'reason'], [
+        ['E-019', 'stated_length_m', '5190', '-', 'stated in millimetres'],
+        ['E-009', 'system', 'SYN-SPRINKLR', 'SYN-SPRINKLER', 'misspelt system'],
+        ['E-043', 'loc_block', 'Staircase B', 'K6', 'a guess'],
+      ])}\n`
+    const { container } = render(PipelineRunner, { props: { pipeline: pipeline({ name: 'element-facts-messy.txt', text: MESSY }) } })
+    await fireEvent.click(button(container, 'Run the pipeline')!)
+    await finishJob()
+    await fireEvent.click(button(container, 'Approve and continue')!)
+    await finishJob()
+    const repairs = container.querySelector('#pipeline-repairs') as HTMLTextAreaElement
+    expect(repairs.value.split('\n')).toEqual([
+      'E-019: stated_length_m = - (stated in millimetres)',
+      'E-009: system = SYN-SPRINKLER (misspelt system)',
+      'E-043: loc_block = K6 (a guess)',
+    ])
+    expect(container.querySelector('[data-testid="gate2-refused"]')?.textContent).toContain('E-043: loc_block = K6 (a guess): "K6" is not a loc_block the data uses')
+    const lines = container.querySelector('#pipeline-lines') as HTMLTextAreaElement
+    expect(lines.value).toContain('SYN Round duct 100 in K2,SYN-EC201,100,galvanized steel,6,m')
+    expect(lines.value).not.toContain('5190')
+    // Without the repairs, the tool's rows bill 5190 m.
+    await fireEvent.input(repairs, { target: { value: '' } })
+    expect((container.querySelector('#pipeline-lines') as HTMLTextAreaElement).value).toContain('SYN Round duct 100 in K2,SYN-EC201,100,galvanized steel,5190,m')
+    await fireEvent.input(repairs, { target: { value: 'E-019: stated_length_m = -' } })
+    const repaired = (container.querySelector('#pipeline-lines') as HTMLTextAreaElement).value
+    // An edit that cannot be read stops the hand-over; a good edit is what step 3 gets.
+    await fireEvent.input(container.querySelector('#pipeline-lines')!, { target: { value: 'line_id,description\nEB-01,x' } })
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/cannot be read/)
+    expect(button(container, 'Approve and continue')).toBeUndefined()
+    const edited = repaired.replace(/(SYN Round duct 100 in K2,[^\n]*),6,m/, '$1,9,m')
+    expect(edited).not.toBe(repaired)
+    await fireEvent.input(container.querySelector('#pipeline-lines')!, { target: { value: edited } })
+    await fireEvent.click(button(container, 'Approve and continue')!)
+    await finishJob()
+    expect(submitted[2].text).toContain(edited.split('\n').find((l) => l.includes(',9,m'))!)
+  })
+
   it('edited rules are what the E-BOM step gets', async () => {
     const { container } = render(PipelineRunner, { props: { pipeline: pipeline() } })
     await fireEvent.click(button(container, 'Run the pipeline')!)

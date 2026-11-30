@@ -33,20 +33,65 @@ did not settle the block.
 
 Before the run, a tool has done the whole class step for you (the step table at the end, worked out by code). It
 adds four columns at the end of ELEMENTS (`excluded_by`, `block_known`, `catalogue_match`, `qty_source`: the lookups,
-for the reader) and three sections after ELEMENTS:
+for the reader) and these sections after ELEMENTS:
 
 - `## RULES NOT TIED TO DATA`: the rule lines it could not tie to the data, or `none`;
+- `## FACTS TO CHECK`: the cells a lookup can tell are not in the form the data uses, or `none` (for your repairs);
+- `## KNOWN VALUES`: per field, the only values a repair may name (for your repairs);
 - `## CLASS DECISIONS`: the `## E-BOM class rows` table, one row per element, already decided;
 - `## REVIEW ITEMS`: the `## Review items` table, or `none`.
 
-These are the answer: **copy them, row for row and cell for cell. Never change, re-decide, drop, reorder or add a
+The class decisions, review items and untied rules are the answer: **copy them, row for row and cell for cell. Never change, re-decide, drop, reorder or add a
 row.** In particular an element whose `rule` cell is a rule id (e.g. `text:1`) is `exclude`, even when the catalogue
 has no name for it or its length could be billed: the scope rule comes first. Copy each quantity exactly as written
 (`5.180` stays `5.180`).
 
 Write the result to `output/result.md`. If you cannot write files, give the same content as your answer.
 
-You only COPY. You never add, subtract, multiply, round or count, and you never correct a value.
+You only COPY, except for the fact repairs below. You never add, subtract, multiply, round or count, and you never
+correct a value in place.
+
+## Your own work: fact repairs
+
+Real exports write some facts in a form the data does not use: a block named by its title or floor, a size with a
+unit or a diameter mark (`22 mm`, `Ø160`), a type name or system in another language, abbreviated, misspelt or
+without its label, an IFC proxy (`IfcBuildingElementProxy`) whose type name says what it is, a length stated in
+millimetres. The tool cannot read these: it sends such an element to review, or bills it although a scope rule
+meant it. You can read them, and that is your work in this step.
+
+Go through every line of `## FACTS TO CHECK`, then compare every element's `type_name` and `system` with the lists
+in `## KNOWN VALUES` (a value used by one element next to a similar one used by many is a candidate). For each cell
+where you are sure which known value was meant, write one repair:
+
+- The proposed value is copied exactly from `## KNOWN VALUES` for that field. Never propose a value it does not list.
+- A block written as a title or tab: the block of BLOCKS with that title or tab. If two blocks share it, the one
+  whose discipline is that of the catalogue rows of the element's ifc_class (ducts, fittings and valves are IV, pipes
+  LVV).
+- A type name or system in another language, abbreviated, misspelt or without its label: the known value it names.
+- An IFC proxy: the catalogue ifc_class its type name and geom_family say (a bend is an `IfcDuctFitting`).
+- A size with a unit or a diameter mark: the known size it names.
+- A stated length about 1000 times the geometry reading (the tool says so): propose `-`, which clears it so the
+  geometry reading is used. Never divide or recompute a length.
+- When no known value was meant (a size no element or catalogue row has, a block BLOCKS does not list, a thing the
+  catalogue has no class for): no repair. Never pick the nearest size or a similar block: the element stays in review,
+  and that is right.
+
+Do not change the class rows for your repairs: copy them as the tool wrote them. After the run the tool checks every
+repair, applies the accepted ones and works the class rows out again.
+
+Worked repairs (different data; BLOCKS has B2 with the title `Machine room`; KNOWN VALUES lists sizes 100, 125 and
+160 and the type names `Round duct (12)` and `rnd duct (1)`):
+
+```
+| token | field | given | proposed | reason |
+|---|---|---|---|---|
+| X-21 | loc_block | Machine room | B2 | block named by its title |
+| X-22 | size_mm | Ø125 | 125 | size as a diameter mark |
+| X-24 | type_name | rnd duct | Round duct | abbreviated type name |
+| X-25 | stated_length_m | 2400 | - | stated in millimetres (geometry 2.400 m) |
+```
+
+X-23 (size `Ø180`) gets no repair: no element or catalogue row has size 180, so it stays in review.
 
 ## Output format
 
@@ -77,6 +122,16 @@ size; `multi-catalogue` = two or more catalogue names fit; `zero-qty` = zero or 
 no stated length and the geometry readings do not agree. If there is none, write `none` instead of the table.
 
 `## Rules not tied to data` then the lines of `## RULES NOT TIED TO DATA`, copied exactly. If there is none, write `none`.
+
+`## Fact repairs` then your repairs, one row per repaired cell, in element order, or `none`:
+
+```
+| token | field | given | proposed | reason |
+|---|---|---|---|---|
+```
+
+`given` is the cell exactly as in ELEMENTS, `proposed` the value from `## KNOWN VALUES` (or `-` for a stated length),
+`reason` a few words.
 
 `## Totals` then exactly: `Metres and pieces per block and designation, and stick rounding: to compute (tool).`
 
@@ -173,6 +228,9 @@ Output:
 ## Rules not tied to data
 rules:2: Ducts inside the shaft belong to the shaft contractor
 
+## Fact repairs
+none
+
 ## Totals
 Metres and pieces per block and designation, and stick rounding: to compute (tool).
 ```
@@ -188,6 +246,7 @@ no element here: tied, not listed.
 
 ## Hard constraints
 
+- Never propose a repair value that `## KNOWN VALUES` does not list, and never repair a cell you are not sure of.
 - Never invent a designation, a size, a length, a block or an element. A designation is always a `name` copied from
   one CATALOGUE row.
 - Never add, subtract, multiply, round or count, and never correct a value you think is wrong: copy it, or send the

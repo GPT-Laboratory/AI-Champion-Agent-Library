@@ -26,6 +26,9 @@
 ## Rules not tied to data
 rules:3: Insulation of cold-water pipes is billed by the insulation contractor
 
+## Fact repairs
+none
+
 ## Totals
 Metres and pieces per block and designation, and stick rounding: to compute (tool).
 

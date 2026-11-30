@@ -53,7 +53,7 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
     before: {
       command: 'node scripts/ebom-join.mjs upload.txt --prepare > prepared.txt',
       required: false,
-      what: 'Works out the whole class step: adds the excluded_by, block_known, catalogue_match and qty_source columns to ELEMENTS and the RULES NOT TIED TO DATA, CLASS DECISIONS and REVIEW ITEMS sections for the skill to copy. Give the skill prepared.txt (without it the skill works them out itself, less reliably).',
+      what: 'Works out the whole class step: adds the excluded_by, block_known, catalogue_match and qty_source columns to ELEMENTS, the RULES NOT TIED TO DATA, CLASS DECISIONS and REVIEW ITEMS sections for the skill to copy, and FACTS TO CHECK and KNOWN VALUES for its fact repairs. Give the skill prepared.txt (without it the skill works them out itself, less reliably).',
     },
     after: {
       command: check('ebom-join', 'upload.txt'),

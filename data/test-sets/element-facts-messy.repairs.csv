@@ -1,0 +1,19 @@
+# Expected fact repairs for element-facts-messy.txt and element-facts-with-rules-messy.txt: the cell as given, the repair the
+# E-BOM agent should propose ((none): leave it, no value of the data was meant), the outcome after the repairs with the medium
+# rules, and why.
+token,field,given,repair,outcome_after,why
+E-002,ifc_class,IfcBuildingElementProxy,IfcDuctFitting,bill count,an IFC proxy whose type name and family say it is a duct bend
+E-006,loc_block,Machine room,K4,exclude rules:4,the block named by its title
+E-009,system,SYN-SPRINKLR,SYN-SPRINKLER,exclude rules:1,"a misspelt system; unrepaired, the sprinkler pipe is billed"
+E-013,size_mm,22 mm,22,bill stated,the size with its unit
+E-014,size_mm,Ø160,160,bill measured:geom,the size as a diameter mark
+E-019,stated_length_m,5190,-,bill measured:geom,"the length stated in millimetres (geometry 5.190 m); unrepaired, 5190 m are billed"
+E-021,loc_block,Storage rooms,K2,bill count,the block named by its title
+E-032,geom_family,T-branch,tee,bill count,another word for the family
+E-036,loc_block,Staircase A apartments,K3,bill measured:geom,the title of K1 (IV) and K3 (LVV): a steel heating pipe is LVV
+E-040,type_name,Pyöreä kanava,Round duct,bill measured:geom,the type name in Finnish
+E-041,size_mm,Ø300,(none),review no-catalogue,trap: no element or catalogue row has size 300; never the nearest size
+E-042,ifc_class,IfcBuildingElementProxy,(none),review no-catalogue,"trap: ""Kannake"" is a pipe support, which the catalogue has no class for"
+E-043,loc_block,Staircase B,(none),review loc-review,trap: no block of BLOCKS is staircase B
+E-044,type_name,Väliaikainen kanava,Temporary duct,exclude rules:2,"Finnish for temporary duct; unrepaired, it is billed as a 250 duct"
+E-045,system,Sprinkler,SYN-SPRINKLER,exclude rules:1,"the system without its label; unrepaired, the pipe is billed"
