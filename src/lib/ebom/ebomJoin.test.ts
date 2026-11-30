@@ -163,8 +163,11 @@ describe('compareRows', () => {
   it('equal rows give no differences', () => {
     expect(compareRows(ref, plain)).toEqual([])
   })
-  it('a rounded quantity is a difference (the text is copied, not recomputed)', () => {
-    expect(compareRows(ref, [{ ...plain[0], qty: '1.5' }, plain[1]])).toEqual(['E1: qty is "1.5", helper says "1.50"'])
+  it('a quantity is compared by value: 1.5 is 1.50, a rounded 1.4 is a difference', () => {
+    expect(compareRows(ref, [{ ...plain[0], qty: '1.5' }, plain[1]])).toEqual([])
+    expect(compareRows(ref, [{ ...plain[0], qty: '1.500000' }, plain[1]])).toEqual([])
+    expect(compareRows(ref, [{ ...plain[0], qty: '1.4' }, plain[1]])).toEqual(['E1: qty is "1.4", helper says "1.50"'])
+    expect(compareRows(ref, [{ ...plain[0], qty: '1,50' }, plain[1]])).toEqual(['E1: qty is "1,50", helper says "1.50"'])
   })
   it('order and count are checked', () => {
     expect(compareRows(ref, [plain[1], plain[0]])).toEqual(['E1: out of input order', 'E2: out of input order'])

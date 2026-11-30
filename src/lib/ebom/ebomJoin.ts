@@ -286,7 +286,15 @@ export function checkOutcomes(u: Upload, rows: ResultRow[]): string[] {
   return out
 }
 
-/** Cell-by-cell comparison of result rows with the reference rows, in input order. */
+/** True when two cells are the same: the same text, or, for two decimal numbers, the same value (5.18 = 5.180). */
+export function sameCell(a: string, b: string): boolean {
+  if (a === b) return true
+  const x = a.trim()
+  const y = b.trim()
+  return DECIMAL.test(x) && DECIMAL.test(y) && toMicro(x) === toMicro(y)
+}
+
+/** Cell-by-cell comparison of result rows with the reference rows, in input order. Numbers are compared by value. */
 export function compareRows(expected: ClassRow[], got: ResultRow[]): string[] {
   const out: string[] = []
   if (got.length !== expected.length) out.push(`row count: helper ${expected.length}, result ${got.length}`)
@@ -296,7 +304,7 @@ export function compareRows(expected: ClassRow[], got: ResultRow[]): string[] {
     if (!g) return void out.push(`${e.token}: missing in result`)
     if (got[i]?.token !== e.token) out.push(`${e.token}: out of input order`)
     for (const c of RESULT_COLS) {
-      if (c !== 'token' && g[c] !== e[c]) out.push(`${e.token}: ${c} is "${g[c]}", helper says "${e[c]}"`)
+      if (c !== 'token' && !sameCell(g[c] ?? '', e[c])) out.push(`${e.token}: ${c} is "${g[c]}", helper says "${e[c]}"`)
     }
   })
   return out

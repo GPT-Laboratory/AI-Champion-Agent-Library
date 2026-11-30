@@ -3,6 +3,8 @@
 A pipeline runs several agents one after the other on one page, with a deterministic tool between each pair and a
 human approval at each hand-over. Each step is an ordinary Try It Out job (`src/lib/tryItOut.ts`, the job API is
 unchanged), so each step gets its own tool step, tool check and download, exactly as on the agent's own page.
+The runner is generic: a pipeline is a `pipeline.yaml` naming agents and the hand-over between each pair. To add one,
+see [adding-a-pipeline.md](adding-a-pipeline.md).
 
 ## Plain-language rules to E-BOM to M-BOM
 
@@ -12,23 +14,26 @@ the pipeline …").
 
 | # | What happens | Who |
 |---|---|---|
-| Inputs | Element facts (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). | you |
+| Inputs | Element facts (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). The product data of step 3 (designation mapping and catalog excerpt) can be viewed here too. | you |
 | 1 | Scope Rule Drafter: notes to scope rules; the rule-check tool checks them and shows what each excludes. | model, tool |
 | Gate 1 | The rules, editable. "Approve and continue" puts them into `## RULES` of the element facts (`ebomUpload`, the same splice as the one-click hand-over). | you, tool |
-| 2 | IFC EBOM Compiler on that data; its tool step works out the rules, block, catalogue match and quantity source per element (four columns) and its check compares every class row with the ebom-join helper; `ebom.xlsx` is offered. | model, tool |
-| Gate 2 | The ebom-join tool joins the class rows into E-BOM lines (block x designation, metres up to whole 3 m sticks) and maps each designation to product class, size and material (`designation-mapping.csv`). Rows that break the contract stop the pipeline here. | tool, you |
+| 2 | IFC EBOM Compiler on that data; its tool step works out every class row and review item (and the four lookup columns behind them) for the model to copy, and its check compares every class row with the ebom-join helper (a table of the elements the model got wrong, tool value in green, the model's in red); `ebom.xlsx` is offered. | model, tool |
+| Gate 2 | The ebom-join tool joins the class rows into E-BOM lines (block x designation, metres up to whole 3 m sticks) and maps each designation to product class, size and material (`designation-mapping.csv`). The rows are the tool's own unless you pick the agent's: when the agent's differ, the gate names the elements and offers both (the tool's by default, so a slip such as a billed element that a rule excludes never reaches the M-BOM). The agent's rows must meet the contract, or the pipeline stops here. With the tool's rows, the E-BOM agent's fact repairs are applied first: they are shown one per line, editable, and the tool refuses any that names a value the data does not use. The E-BOM lines are editable too (CSV), like the rules at gate 1; lines the sourcing helper cannot read stop the hand-over. The gate also shows the Product Sourcing input: the lines and the catalog excerpt they are matched against, and the mapping. | tool, you |
 | 3 | Product Sourcing E-BOM to M-BOM on those lines and the catalog excerpt (`catalog-excerpt.csv`); its tool step does the matching and shows it as stages (same class, then size, then material): matched, ambiguous or no-match per line, an M-BOM draft and open items; the sourcing-match tool checks every cell. | model, tool |
 
-The tool steps are `src/lib/pipeline/rulesToMbom.ts` (pure, tested in `rulesToMbom.test.ts`, including the whole chain
-run with tools only). The page is `src/routes/pipelines/[slug]` with `src/lib/components/PipelineRunner.svelte`; the
-loader is `src/lib/server/pipelines.ts`.
+The hand-overs are `rules-into-facts` and `ebom-lines-for-sourcing` in `src/lib/pipeline/handovers.ts`, built on the
+pure functions of `src/lib/pipeline/rulesToMbom.ts` (tested in `rulesToMbom.test.ts`, including the whole chain run
+with tools only). The page is `src/routes/pipelines/[slug]` with the generic `src/lib/components/PipelineRunner.svelte`;
+the loader is `src/lib/server/pipelines.ts`.
 
 The example is built so the last step shows each sourcing outcome: the bend matches but is sold in packs of 5 (unit
 review), the 250 duct matches cleanly, the 100 duct has two suppliers (ambiguous).
 
 Larger inputs for testing are in `data/test-sets/` (40 and 160 elements, 10 and 16 notes; see its README): attach
 `element-facts-medium.txt` or `element-facts-large.txt` as your own element facts and paste the matching
-`scope-notes-*.txt`. The mapping and catalog excerpt cover every designation of those sets.
+`scope-notes-*.txt`. `element-facts-messy.txt` (with `scope-notes-medium.txt`) is the set for the E-BOM agent's own
+work: facts written the way exports write them, which only its fact repairs make billable (key:
+`element-facts-messy.repairs.csv`). The mapping and catalog excerpt cover every designation of those sets.
 
 All data is synthetic. Every result is a draft for expert review.
 

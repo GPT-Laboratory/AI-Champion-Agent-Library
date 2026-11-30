@@ -22,6 +22,24 @@ export const TOOL_DECISIONS = 'LINE DECISIONS'
 export const OPEN_HEADING = 'Open items for the engineer'
 export const CLOSING_LINE = 'Draft for engineer review. Candidates come only from the supplied synthetic catalog excerpt; no catalog lookup was made.'
 
+/** Two cells are the same: the same text, or two decimal numbers of the same value (5.18 = 5.180). */
+export function sameCell(a: string, b: string): boolean {
+  const x = a.trim()
+  const y = b.trim()
+  if (x === y) return true
+  const num = /^-?\d+(\.\d+)?$/
+  if (!num.test(x) || !num.test(y)) return false
+  const norm = (v: string) => {
+    const neg = v.startsWith('-')
+    const [i, f = ''] = (neg ? v.slice(1) : v).split('.')
+    const int = i.replace(/^0+(?=\d)/, '')
+    const frac = f.replace(/0+$/, '')
+    const body = frac ? `${int}.${frac}` : int
+    return neg && body !== '0' ? `-${body}` : body
+  }
+  return norm(x) === norm(y)
+}
+
 type Row = Record<string, string>
 export type Status = 'no-match' | 'matched' | 'ambiguous'
 
@@ -325,7 +343,7 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
     }
     for (const [col, v] of Object.entries(expect)) {
       const cell = col === 'candidates' || col === 'near_miss' ? idList(row[col] ?? '') : (row[col] ?? '')
-      if (cell !== v) problems.push(`${id}: ${col} is "${row[col] ?? ''}", helper says "${v || '-'}"`)
+      if (col === 'qty' ? !sameCell(cell, v) : cell !== v) problems.push(`${id}: ${col} is "${row[col] ?? ''}", helper says "${v || '-'}"`)
     }
   }
 
@@ -338,7 +356,7 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
     const row = (mbom ?? []).find((x) => x.line_id === r.line.line_id)
     if (!row) continue
     const expect = { product_id: r.hits[0].product_id, supplier: r.hits[0].supplier, qty: r.line.qty, unit: r.line.unit, sales_unit: r.hits[0].sales_unit }
-    for (const [col, v] of Object.entries(expect)) if ((row[col] ?? '') !== v) problems.push(`${r.line.line_id} (M-BOM): ${col} is "${row[col] ?? ''}", helper says "${v}"`)
+    for (const [col, v] of Object.entries(expect)) if (col === 'qty' ? !sameCell(row[col] ?? '', v) : (row[col] ?? '') !== v) problems.push(`${r.line.line_id} (M-BOM): ${col} is "${row[col] ?? ''}", helper says "${v}"`)
   }
 
   // Open items: one line per review=YES row, in order (the reason is free text).

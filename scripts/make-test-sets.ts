@@ -229,6 +229,72 @@ function sourcingSet(seed: number, nLines: number): string {
   ].join('\n')
 }
 
+/**
+ * The messy set: the medium element facts with cells written the way real exports write them (a block named by its
+ * title, "Ø160", a Finnish type name, an IFC proxy, a length in millimetres ...), plus five extra elements. Every row
+ * of MESS says what the cell holds and the repair the E-BOM agent should propose (`(none)` for the traps: no value of
+ * the data was meant, so the element stays in review), and the outcome after the repairs. Without the repairs the
+ * tool alone bills 5190 m of duct and three elements a scope rule excludes.
+ */
+export const MESS: ReadonlyArray<{ token: string; field: string; given: string; repair: string; after: string; why: string }> = [
+  { token: 'E-002', field: 'ifc_class', given: 'IfcBuildingElementProxy', repair: 'IfcDuctFitting', after: 'bill count', why: 'an IFC proxy whose type name and family say it is a duct bend' },
+  { token: 'E-006', field: 'loc_block', given: 'Machine room', repair: 'K4', after: 'exclude rules:4', why: 'the block named by its title' },
+  { token: 'E-009', field: 'system', given: 'SYN-SPRINKLR', repair: 'SYN-SPRINKLER', after: 'exclude rules:1', why: 'a misspelt system; unrepaired, the sprinkler pipe is billed' },
+  { token: 'E-013', field: 'size_mm', given: '22 mm', repair: '22', after: 'bill stated', why: 'the size with its unit' },
+  { token: 'E-014', field: 'size_mm', given: 'Ø160', repair: '160', after: 'bill measured:geom', why: 'the size as a diameter mark' },
+  { token: 'E-019', field: 'stated_length_m', given: '5190', repair: '-', after: 'bill measured:geom', why: 'the length stated in millimetres (geometry 5.190 m); unrepaired, 5190 m are billed' },
+  { token: 'E-021', field: 'loc_block', given: 'Storage rooms', repair: 'K2', after: 'bill count', why: 'the block named by its title' },
+  { token: 'E-032', field: 'geom_family', given: 'T-branch', repair: 'tee', after: 'bill count', why: 'another word for the family' },
+  { token: 'E-036', field: 'loc_block', given: 'Staircase A apartments', repair: 'K3', after: 'bill measured:geom', why: 'the title of K1 (IV) and K3 (LVV): a steel heating pipe is LVV' },
+  { token: 'E-040', field: 'type_name', given: 'Pyöreä kanava', repair: 'Round duct', after: 'bill measured:geom', why: 'the type name in Finnish' },
+  { token: 'E-041', field: 'size_mm', given: 'Ø300', repair: '(none)', after: 'review no-catalogue', why: 'trap: no element or catalogue row has size 300; never the nearest size' },
+  { token: 'E-042', field: 'ifc_class', given: 'IfcBuildingElementProxy', repair: '(none)', after: 'review no-catalogue', why: 'trap: "Kannake" is a pipe support, which the catalogue has no class for' },
+  { token: 'E-043', field: 'loc_block', given: 'Staircase B', repair: '(none)', after: 'review loc-review', why: 'trap: no block of BLOCKS is staircase B' },
+  { token: 'E-044', field: 'type_name', given: 'Väliaikainen kanava', repair: 'Temporary duct', after: 'exclude rules:2', why: 'Finnish for temporary duct; unrepaired, it is billed as a 250 duct' },
+  { token: 'E-045', field: 'system', given: 'Sprinkler', repair: 'SYN-SPRINKLER', after: 'exclude rules:1', why: 'the system without its label; unrepaired, the pipe is billed' },
+]
+
+/** Extra elements of the messy set (after E-040). */
+const MESS_EXTRA = [
+  'E-041,IfcDuctSegment,Round duct,EXHAUST-1,Ø300,straight,2.40,2.400,agree,K1',
+  'E-042,IfcBuildingElementProxy,Kannake,HEATING-1,,solid,,0.050,agree,K3',
+  'E-043,IfcDuctSegment,Round duct,SUPPLY-1,125,straight,1.20,1.200,agree,Staircase B',
+  'E-044,IfcDuctSegment,Väliaikainen kanava,EXHAUST-2,250,straight,,2.600,agree,K1',
+  'E-045,IfcPipeSegment,Copper pipe,Sprinkler,15,straight,2.10,2.100,agree,K3',
+]
+
+const COLS = ['token', 'ifc_class', 'type_name', 'system', 'size_mm', 'geom_family', 'stated_length_m', 'geom_centreline_m', 'geom_check', 'loc_block']
+
+function messy(facts: string): string {
+  const lines = facts.split('\n').map((l) => {
+    const cells = l.split(',')
+    const hits = MESS.filter((m) => m.token === cells[0] && m.token <= 'E-040')
+    for (const m of hits) cells[COLS.indexOf(m.field)] = m.given
+    return cells.join(',')
+  })
+  const end = lines.findLastIndex((l) => l.startsWith('E-'))
+  lines.splice(end + 1, 0, ...MESS_EXTRA)
+  return lines
+    .join('\n')
+    .replace(HEAD, `${HEAD.replace('SYNTHETIC TEST SET', 'SYNTHETIC TEST SET (messy)')}`)
+    .replace(
+      '# Element facts as the IFC conversion, geometry engine and location step would write them',
+      '# Messy element facts, as a real export can write them: blocks by title, sizes with units, Finnish names, IFC proxies, a length in mm',
+    )
+}
+
+function messKey(): string {
+  const q = (v: string) => (/[,"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+  return [
+    '# Expected fact repairs for element-facts-messy.txt and element-facts-with-rules-messy.txt: the cell as given, the repair the',
+    '# E-BOM agent should propose ((none): leave it, no value of the data was meant), the outcome after the repairs with the medium',
+    '# rules, and why.',
+    'token,field,given,repair,outcome_after,why',
+    ...MESS.map((m) => [m.token, m.field, m.given, m.repair, m.after, m.why].map(q).join(',')),
+    '',
+  ].join('\n')
+}
+
 /** Every file of the test sets, name -> content. */
 export function testSets(): Record<string, string> {
   const medium = elementFacts(30_11_01, 40, 5)
@@ -243,6 +309,9 @@ export function testSets(): Record<string, string> {
     'element-facts-with-rules-medium.txt': withRules(medium, 'medium'),
     'element-facts-with-rules-large.txt': withRules(large, 'large'),
     'sourcing-lines-large.txt': sourcingSet(30_11_03, 30),
+    'element-facts-messy.txt': messy(medium),
+    'element-facts-with-rules-messy.txt': withRules(messy(medium), 'medium'),
+    'element-facts-messy.repairs.csv': messKey(),
   }
 }
 

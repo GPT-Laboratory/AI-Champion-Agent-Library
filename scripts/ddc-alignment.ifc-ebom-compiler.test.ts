@@ -2,7 +2,7 @@
 // other. Own design (no DDC skill, so no docs/ddc-alignment spec): the answer key for the sample lives in this file.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { TOOL_COLUMNS, UNTIED_HEADING, prepareEbomUpload } from '../src/lib/ebom/prepare'
+import { DECISIONS_HEADING, REVIEW_HEADING, TOOL_COLUMNS, UNTIED_HEADING, prepareEbomUpload } from '../src/lib/ebom/prepare'
 import { parse as parseYaml } from 'yaml'
 import { parseResultTable, runCli } from './ebom-join'
 import { REVIEW_TEXT, classRows, joinLines, parseUpload, reviewItems, type ClassRow } from '../src/lib/ebom/ebomJoin'
@@ -44,6 +44,9 @@ function render(rows: ClassRow[], untied: string[]): string {
     '## Rules not tied to data',
     untied.length ? untied.join('\n') : 'none',
     '',
+    '## Fact repairs',
+    'none',
+    '',
     '## Totals',
     TOTALS_LINE,
   ].join('\n')
@@ -77,7 +80,8 @@ describe('ifc-ebom-compiler alignment', () => {
     expect(runCli(sample, KEY_RESULT)).toMatchObject({ code: 0 })
     const wrongQty = runCli(sample, KEY_RESULT.replace('| m | 2.275 | measured:geom |', '| m | 2.3 | measured:geom |'))
     expect(wrongQty.code).toBe(1)
-    expect(wrongQty.out).toContain('E-02: qty is "2.3", helper says "2.275"')
+    expect(wrongQty.out).toContain('| E-02 | IfcDuctSegment | bill | K2 | SYN Round duct 100 | m | ✓ 2.275 ✗ 2.3 | measured:geom |')
+    expect(runCli(sample, KEY_RESULT.replace('| m | 2.275 | measured:geom |', '| m | 2.2750 | measured:geom |')).code).toBe(0)
     const invented = runCli(sample, KEY_RESULT.replace('| SYN Bend 100 | kpl |', '| SYN Bend 100 long | kpl |'))
     expect(invented.code).toBe(1)
     expect(invented.out).toContain('E-03: designation "SYN Bend 100 long" is not in the catalogue')
@@ -114,19 +118,22 @@ describe('ifc-ebom-compiler alignment', () => {
     for (const e of u.elements) expect(workedTokens.has(e.token)).toBe(false)
   })
 
-  it('the worked input is exactly what the tool step hands the model (the four tool columns and the untied section)', () => {
-    const prepared = fencedAfter('Input:')
-    // Back to the raw upload: drop the tool's column and section, then let the tool prepare it again.
-    const lines = prepared.split('\n')
-    const at = lines.findIndex((l) => l.startsWith('token,'))
-    const drop = lines[at].split(',').flatMap((c, j) => ((TOOL_COLUMNS as readonly string[]).includes(c) ? [j] : []))
-    expect(drop).toHaveLength(4)
-    const raw = lines
-      .slice(0, lines.indexOf(`## ${UNTIED_HEADING}`))
-      .map((l, i) => (i >= at && l.includes(',') ? l.split(',').filter((_, j) => !drop.includes(j)).join(',') : l))
-      .join('\n')
+  it('the worked input is the raw upload; the tool step on it writes exactly the worked output to copy', () => {
+    const raw = fencedAfter('Input:')
     for (const c of TOOL_COLUMNS) expect(raw).not.toContain(c)
-    expect(prepareEbomUpload(raw)!.text).toBe(prepared)
+    expect(raw).not.toContain(`## ${DECISIONS_HEADING}`)
+    const prepared = prepareEbomUpload(raw)!.text
+    const section = (name: string) => {
+      const ls = prepared.split('\n')
+      const i = ls.indexOf(`## ${name}`)
+      const end = ls.findIndex((l, j) => j > i && l.startsWith('## '))
+      return ls.slice(i + 1, end < 0 ? undefined : end).filter((l) => !l.startsWith('#') && l.trim() !== '').join('\n')
+    }
+    const out = fencedAfter('Output:')
+    expect(out).toContain(`## E-BOM class rows\n${section(DECISIONS_HEADING)}\n\n## Review items\n${section(REVIEW_HEADING)}\n\n## Rules not tied to data\n${section(UNTIED_HEADING)}\n`)
+    // The E-09 case of the live runs is in the worked rows: excluded by a rule although no catalogue name fits.
+    expect(out).toContain('| X-10 | IfcDuctSegment | exclude | B2 | - | - | - | rules:1 |')
+    expect(out).toContain('| X-8 | IfcDuctSegment | review | B1 | - | - | - | no-catalogue |')
   })
 
   it('SKILL.md has the section headers, the output tables, the fixed texts, the closing line and the hard rules', () => {
