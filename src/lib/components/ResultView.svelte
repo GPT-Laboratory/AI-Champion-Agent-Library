@@ -2,7 +2,7 @@
   // Shows an agent's result (or a sample input) with its tables as tables, status words as coloured chips, and a
   // toggle back to the raw text. Built from plain strings with Svelte elements only (src/lib/resultMarkdown.ts):
   // nothing is ever inserted as HTML. Optionally offers the tables as an Excel workbook (src/lib/xlsx.ts).
-  import { parseDocument, parseInline, cellTone, toneColumns, type Block, type Inline, type ParseMode, type Tone } from '$lib/resultMarkdown'
+  import { parseDocument, parseInline, cellTone, toneColumns, verdictCell, type Block, type Inline, type ParseMode, type Tone } from '$lib/resultMarkdown'
   import { tablesToSheets, xlsxBytes, XLSX_MIME } from '$lib/xlsx'
   import { saveBytes } from '$lib/tryItOutResult'
 
@@ -103,9 +103,11 @@
                 {#each b.rows as row}
                   <tr class="odd:bg-white even:bg-gray-50">
                     {#each row as cell, ci}
-                      {@const tone = toned[ci] ? cellTone(cell) : null}
+                      {@const v = mode === 'result' ? verdictCell(cell) : null}
+                      {@const tone = toned[ci] && !v ? cellTone(cell) : null}
                       <td class="border-b border-gray-100 px-2 py-1 align-top">
-                        {#if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
+                        {#if v}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE.good}`}><span class="sr-only">{'tool: '}</span>{v.want}</span>
+                          <span class={`mt-0.5 inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE.bad}`}><span class="sr-only">{'agent: '}</span>{v.got}</span>{:else if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
                       </td>
                     {/each}
                   </tr>

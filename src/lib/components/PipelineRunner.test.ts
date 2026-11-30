@@ -33,6 +33,8 @@ const pipeline = (data = { name: 'sample-element-facts.txt', text: RULE_DATA }) 
 const ebomResult = (upload: string) =>
   `## E-BOM class rows\n${table([...RESULT_COLS], classRows(parseUpload(upload)).map((r) => RESULT_COLS.map((c) => r[c])))}\n`
 
+/** How the fake E-BOM agent answers: the tool's rows by default; a test can make it slip. */
+let ebomAnswer = ebomResult
 let api: InstalledFakeJobApi | undefined
 let submitted: { agentId: string; text: string }[] = []
 
@@ -40,6 +42,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   api = installFakeJobApi()
   submitted = []
+  ebomAnswer = ebomResult
   const inner = globalThis.fetch
   const agentOf = new Map<string, { agentId: string; text: string }>()
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -56,7 +59,7 @@ beforeEach(() => {
     const art = /\/jobs\/([^/]+)\/artifact$/.exec(url)
     if (art) {
       const job = agentOf.get(art[1])!
-      const result = job.agentId === 'scope-rule-drafter' ? RULE_KEY : job.agentId === 'ifc-ebom-compiler' ? ebomResult(job.text) : '## M-BOM draft\nok'
+      const result = job.agentId === 'scope-rule-drafter' ? RULE_KEY : job.agentId === 'ifc-ebom-compiler' ? ebomAnswer(job.text) : '## M-BOM draft\nok'
       return new Response(zipSync({ 'result.md': strToU8(result) }) as unknown as BodyInit)
     }
     if (/\/check$/.test(url)) return new Response(JSON.stringify({ check: null }))
@@ -99,6 +102,7 @@ describe('PipelineRunner', () => {
     expect(submitted[1].agentId).toBe('ifc-ebom-compiler')
     expect(submitted[1].text).toContain('## RULES\ntext:1: system = SYN-SPRINKLER')
     expect(container.textContent).toContain('EB-03: SYN Round duct 100 in K2, 3 m (measured 2.275 m)')
+    expect(container.textContent).toContain('The agent’s E-BOM class rows match the tool’s on every cell.')
     await fireEvent.click(button(container, 'Approve and continue')!)
     await finishJob()
 
@@ -108,6 +112,28 @@ describe('PipelineRunner', () => {
     expect(submitted[2].text).toContain('## CATALOG EXCERPT')
     expect(container.textContent).toContain('The pipeline is done.')
     expect(Array.from({ length: 3 }, (_, i) => container.querySelector(`[data-testid="step-${i}-status"]`)?.textContent)).toEqual(['Done', 'Done', 'Done'])
+  })
+
+  it('gate 2: an agent slip is named, the tool\u2019s class rows are handed over by default, the agent\u2019s on request', async () => {
+    // The live-run slip: an element excluded by a rule (E-05, text:2) billed by the agent anyway.
+    ebomAnswer = (upload) =>
+      ebomResult(upload).replace('| E-05 | IfcDuctSegment | exclude | K2 | - | - | - | text:2 |', '| E-05 | IfcDuctSegment | bill | K2 | SYN Round duct 250 | m | 4.00 | stated |')
+    const { container } = render(PipelineRunner, { props: { pipeline: pipeline() } })
+    expect(container.textContent).toContain('View the product data step 3 matches against (designation mapping and catalog excerpt,')
+    await fireEvent.click(button(container, 'Run the pipeline')!)
+    await finishJob()
+    await fireEvent.click(button(container, 'Approve and continue')!)
+    await finishJob()
+    expect(container.querySelector('[data-testid="gate2-differing"]')?.textContent).toContain('differ from the tool’s on 1 element (E-05)')
+    expect(container.textContent).not.toContain('SYN Round duct 250 in K2')
+    expect(container.textContent).toContain('View the Product Sourcing input: these lines and the catalog excerpt they are matched against')
+    await fireEvent.click(Array.from(container.querySelectorAll('input[name="pipeline-rows"]'))[1])
+    expect(container.textContent).toContain('SYN Round duct 250 in K2')
+    await fireEvent.click(Array.from(container.querySelectorAll('input[name="pipeline-rows"]'))[0])
+    await fireEvent.click(button(container, 'Approve and continue')!)
+    await finishJob()
+    expect(submitted[2].text).not.toContain('SYN Round duct 250 in K2')
+    expect(submitted[2].text).toContain("joined by the ebom-join tool from the tool's own class rows")
   })
 
   it('edited rules are what the E-BOM step gets', async () => {

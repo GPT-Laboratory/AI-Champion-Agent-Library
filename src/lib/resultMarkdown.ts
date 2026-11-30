@@ -242,3 +242,12 @@ export function toneColumns(rows: string[][], width: number): boolean[] {
     return vals.length > 0 && vals.filter((v) => cellTone(v) !== null).length * 2 >= vals.length
   })
 }
+
+/**
+ * A check cell `✓ <expected> ✗ <got>` (the ebom-join check's mismatch table): the tool's value and the agent's,
+ * shown as a green and a red chip. Null for any other cell.
+ */
+export function verdictCell(value: string): { want: string; got: string } | null {
+  const m = /^✓ (.+?) ✗ (.+)$/.exec(value.trim())
+  return m ? { want: m[1], got: m[2] } : null
+}

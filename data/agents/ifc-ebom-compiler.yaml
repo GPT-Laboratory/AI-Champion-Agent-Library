@@ -72,5 +72,5 @@ llm_config:
     temperature: 0.2
 tools:
   - name: "ebom_join"
-    description: "Deterministic helper src/lib/ebom/ebomJoin.ts (CLI scripts/ebom-join.ts), run by the app around every Try It Out run: before it, it applies the scope rules and writes the excluded_by column and the rules not tied to data into the input (src/lib/ebom/prepare.ts), so the model never decides an exclusion; after it, it checks every class row, adds the billed metres and pieces per block and designation, rounds metres up to whole sticks and writes ebom.xlsx. The model writes to compute (tool) for the totals."
+    description: "Deterministic helper src/lib/ebom/ebomJoin.ts (CLI scripts/ebom-join.ts), run by the app around every Try It Out run: before it, it works out every class row and review item and writes them, with the lookup columns and the rules not tied to data, into the input (src/lib/ebom/prepare.ts), so the model copies and decides nothing; after it, it checks every class row, adds the billed metres and pieces per block and designation, rounds metres up to whole sticks and writes ebom.xlsx. The model writes to compute (tool) for the totals."
 human_in_the_loop: true

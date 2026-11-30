@@ -104,7 +104,7 @@ describe('post-run check, container path', () => {
     expect(r.events.at(-1)).toBe('agent settled (clean exit)')
     expect(Object.keys(r.entries).sort()).toEqual(['ebom-join-check.md', 'ebom.xlsx', 'result.md'])
     expect(strFromU8(r.entries['result.md'])).toBe(SLIP)
-    expect(strFromU8(r.entries['ebom-join-check.md'])).toContain('E-12: rule is "no-catalogue", helper says "multi-catalogue"')
+    expect(strFromU8(r.entries['ebom-join-check.md'])).toContain('| ✓ multi-catalogue ✗ no-catalogue |')
   })
 
   it('a correct result gets the match line', async () => {

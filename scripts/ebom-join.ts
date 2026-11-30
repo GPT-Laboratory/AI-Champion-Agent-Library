@@ -8,7 +8,7 @@
 // 0 = no rounding). No network, no writes.
 // The app runs the same check after every Try It Out job of the agent (docs/tryitout-post-run-check.md).
 // Usage: npx tsx scripts/ebom-join.ts <upload.txt> [result.md] [--stick-m <metres>]
-//        npx tsx scripts/ebom-join.ts <upload.txt> --prepare   (the tool step before the run: excluded_by, untied rules)
+//        npx tsx scripts/ebom-join.ts <upload.txt> --prepare   (the tool step before the run: tool columns, untied rules, class decisions)
 // Exit codes: 0 ok (and no problems or mismatches), 1 problems or mismatches found, 2 usage or validation error.
 import { readFileSync } from 'node:fs'
 import { isMainModule } from './is-main.js'
@@ -23,7 +23,7 @@ export function runCli(inputText: string, resultText?: string, stickM = '3'): { 
   return { code, out }
 }
 
-/** `--prepare` (one file): print the upload as the tool step hands it to the model (excluded_by, untied rules). */
+/** `--prepare` (one file): print the upload as the tool step hands it to the model (tool columns, untied rules, class decisions). */
 export function parseArgs(argv: string[]): { files: string[]; stickM: string; prepare?: true } | null {
   const files: string[] = []
   let stickM = '3'

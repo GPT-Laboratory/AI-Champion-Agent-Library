@@ -11,6 +11,7 @@ import {
   classRows,
   compareRows,
   joinLines,
+  sameCell,
   parseUpload,
   reviewItems,
   type Line,
@@ -64,6 +65,45 @@ export function formatLines(lines: Line[]): string {
   )
 }
 
+/** A cell of the mismatch table where the helper and the agent differ: `✓ <helper value> ✗ <agent value>`. */
+export const verdict = (helper: string, agent: string): string => `✓ ${helper || '(empty)'} ✗ ${agent || '(empty)'}`
+
+/**
+ * The mismatches as a table, one row per element the agent got wrong (in input order): a differing cell holds both
+ * values (verdict), an agreeing cell the value. Elements missing from the result are not rows (they are findings).
+ */
+export function mismatchTable(expected: ResultRow[], got: ResultRow[]): { rows: string[][]; cells: number } {
+  const byToken = new Map(got.map((g) => [g.token, g]))
+  const rows: string[][] = []
+  let cells = 0
+  for (const e of expected) {
+    const g = byToken.get(e.token)
+    if (!g) continue
+    const diff = RESULT_COLS.filter((c) => c !== 'token' && !sameCell(g[c] ?? '', e[c]))
+    if (diff.length === 0) continue
+    cells += diff.length
+    rows.push(RESULT_COLS.map((c) => (diff.includes(c) ? verdict(e[c], g[c] ?? '') : e[c])))
+  }
+  return { rows, cells }
+}
+
+/** The report section for the mismatches: the findings that are not cells as a list, then the table. */
+function mismatchSection(expected: ResultRow[], got: ResultRow[], diffs: string[]): string {
+  const t = mismatchTable(expected, got)
+  const other = diffs.filter((d) => !/^[^:]+: [a-z_]+ is "/.test(d))
+  const out = [`## Mismatches with the helper (${diffs.length})`]
+  if (other.length) out.push('', ...other.map((d) => `- ${d}`))
+  if (t.rows.length) {
+    out.push(
+      '',
+      `${t.cells} ${t.cells === 1 ? 'cell differs' : 'cells differ'} in ${t.rows.length} ${t.rows.length === 1 ? 'element' : 'elements'}, one row per element. Where a cell has two values, ✓ is the helper's (correct) value and ✗ the agent's; the other cells agree.`,
+      '',
+      table([...RESULT_COLS], t.rows),
+    )
+  }
+  return out.join('\n')
+}
+
 export interface EbomCheck {
   /** 0 ok (no problems, no mismatches), 1 problems or mismatches found, 2 the upload or result could not be read. */
   code: 0 | 1 | 2
@@ -106,7 +146,7 @@ export function checkEbomResult(inputText: string, resultText?: string, stickM =
     const diffs = compareRows(ref, got)
     const out = [
       problems.length ? `CONTRACT PROBLEMS (${problems.length})\n${problems.join('\n')}` : 'contract: every element has exactly one valid outcome',
-      diffs.length ? `MISMATCHES WITH THE HELPER (${diffs.length})\n${diffs.join('\n')}` : 'result table matches the helper on every cell',
+      diffs.length ? mismatchSection(ref, got, diffs) : 'result table matches the helper on every cell',
     ]
     const lines = problems.length === 0 ? joinLines(got, stickM) : undefined
     if (lines) out.push(`## E-BOM lines from the result (stick ${stickM} m)\n${formatLines(lines)}`)

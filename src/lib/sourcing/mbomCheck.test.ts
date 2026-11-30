@@ -150,3 +150,16 @@ describe('the tool step before the run', () => {
     ])
   })
 })
+
+describe('quantities are compared by value (one number, one form)', () => {
+  it('sameCell', async () => {
+    const { sameCell } = await import('./mbomCheck')
+    expect(sameCell('5.18', '5.180')).toBe(true)
+    expect(sameCell('6', '6.0')).toBe(true)
+    expect(sameCell('06', '6')).toBe(true)
+    expect(sameCell('5.18', '5.181')).toBe(false)
+    expect(sameCell('-0', '0')).toBe(true)
+    expect(sameCell('pcs', 'pcs')).toBe(true)
+    expect(sameCell('5,18', '5.18')).toBe(false)
+  })
+})

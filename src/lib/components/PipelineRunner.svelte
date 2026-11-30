@@ -9,10 +9,13 @@
   import { XLSX_MIME } from '$lib/xlsx'
   import ResultView from './ResultView.svelte'
   import {
+    differingTokens,
     ebomUpload,
     existingRules,
+    readCsv,
     rulesOfResult,
     sourcingInput,
+    type RowsSource,
     type RulesChoice,
     type SourcingHandOver,
   } from '$lib/pipeline/rulesToMbom'
@@ -59,7 +62,16 @@
   let runs = $state<Run[]>([blank(), blank(), blank()])
   let rulesText = $state('')
   let ebomInput = $state<string | null>(null)
-  let handover = $state<SourcingHandOver | null>(null)
+  let ebomResult = $state<string | null>(null)
+  // Gate 2 hands over the tool's class rows unless the visitor picks the agent's (they differ when the agent slipped).
+  let rowsFrom = $state<RowsSource>('tool')
+  let differing = $derived(ebomInput !== null && ebomResult !== null ? differingTokens(ebomInput, ebomResult) : null)
+  let handover: SourcingHandOver | null = $derived(
+    ebomInput !== null && ebomResult !== null ? sourcingInput(ebomInput, ebomResult, p.mapping, p.catalog, '3', rowsFrom) : null,
+  )
+  // What step 3 matches against, shown before the run and at gate 2: the designation mapping and the catalog excerpt.
+  const productData = ['## DESIGNATION MAPPING', p.mapping.trim(), '## CATALOG EXCERPT', p.catalog.trim()].join('\n')
+  const catalogRows = readCsv(p.catalog).rows.length
   let unsubscribe: (() => void) | null = null
 
   const allRunnable = p.steps.every((s) => s.runnable)
@@ -148,7 +160,8 @@
       phase = 'stopped'
       return
     }
-    handover = sourcingInput(ebomInput, mainResult(runs[1])!, p.mapping, p.catalog)
+    ebomResult = mainResult(runs[1])!
+    rowsFrom = 'tool'
     phase = 'gate2'
   }
 
@@ -166,7 +179,8 @@
     runs = [blank(), blank(), blank()]
     rulesText = ''
     ebomInput = null
-    handover = null
+    ebomResult = null
+    rowsFrom = 'tool'
     phase = 'input'
   }
 
@@ -277,6 +291,11 @@
       Notes that exclude elements become scope rules for the E-BOM; you can edit the rules before they are used.
     </p>
 
+    <details class="mt-4">
+      <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the product data step 3 matches against (designation mapping and catalog excerpt, {catalogRows} products)</summary>
+      <ResultView text={productData} mode="input" label="Pipeline product data" />
+    </details>
+
     {#if ownRules.length > 0}
       <fieldset class="mt-4" disabled={phase !== 'input'}>
         <legend class="text-xs font-semibold text-gray-700">The data already has {ownRules.length} scope {ownRules.length === 1 ? 'rule' : 'rules'}</legend>
@@ -359,11 +378,28 @@
   {#if handover}
     <section class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-800">
       <h2 class="font-semibold text-gray-900">Tool: E-BOM lines for sourcing</h2>
+      {#if differing === null || differing.length > 0}
+        <fieldset class="mt-2" disabled={phase !== 'gate2'}>
+          <legend class="text-sm" data-testid="gate2-differing">
+            {differing === null
+              ? 'The agent’s E-BOM class rows cannot be read.'
+              : `The agent’s E-BOM class rows differ from the tool’s on ${differing.length} ${differing.length === 1 ? 'element' : 'elements'} (${differing.join(', ')}); see the tool check above.`}
+          </legend>
+          <label class="mt-1 flex items-center gap-2 text-sm text-gray-900">
+            <input type="radio" name="pipeline-rows" checked={rowsFrom === 'tool'} onchange={() => (rowsFrom = 'tool')} /> Hand over the tool’s class rows (recommended)
+          </label>
+          <label class="mt-1 flex items-center gap-2 text-sm text-gray-900">
+            <input type="radio" name="pipeline-rows" checked={rowsFrom === 'agent'} onchange={() => (rowsFrom = 'agent')} /> Hand over the agent’s class rows as they are
+          </label>
+        </fieldset>
+      {:else}
+        <p class="mt-2">The agent’s E-BOM class rows match the tool’s on every cell.</p>
+      {/if}
       {#if handover && handover.problems.length > 0}
         <p class="mt-2 text-sm text-red-700" role="alert">Nothing can be handed over: {handover.problems.join('; ')}</p>
       {:else if handover}
         <p class="mt-2">
-          The ebom-join tool joined the E-BOM class rows into {handover.lines.length} {handover.lines.length === 1 ? 'line' : 'lines'} (block and designation, metres rounded up to whole 3 m sticks) and mapped each to a product class, size and material.
+          The ebom-join tool joined the {rowsFrom === 'tool' ? 'tool’s' : 'agent’s'} E-BOM class rows into {handover.lines.length} {handover.lines.length === 1 ? 'line' : 'lines'} (block and designation, metres rounded up to whole 3 m sticks) and mapped each to a product class, size and material.
         </p>
         <ul class="mt-2 list-disc pl-5 font-mono text-xs">
           {#each handover.lines as l (l.line_id)}
@@ -374,6 +410,16 @@
       {#if handover && handover.unmapped.length > 0}
         <p class="mt-2 text-sm">Not handed over (no product mapping): {handover.unmapped.join(', ')}</p>
       {/if}
+      {#if handover && handover.text}
+        <details class="mt-2">
+          <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the Product Sourcing input: these lines and the catalog excerpt they are matched against ({catalogRows} products)</summary>
+          <ResultView text={handover.text} mode="input" label="Product Sourcing input handed over" />
+        </details>
+      {/if}
+      <details class="mt-2">
+        <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the designation mapping (designation to product class, size and material)</summary>
+        <ResultView text={`## DESIGNATION MAPPING\n${p.mapping.trim()}`} mode="input" label="Pipeline designation mapping" />
+      </details>
       {#if phase === 'gate2' && handover && handover.text}
         <button
           type="button"
