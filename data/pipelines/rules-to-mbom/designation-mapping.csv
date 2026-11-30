@@ -1,4 +1,4 @@
-# SYNTHETIC SAMPLE - invented mapping from the E-BOM designations of the IFC EBOM Compiler sample to the product class, nominal size and material the sourcing agent matches on; SYN classes are invented
+# SYNTHETIC SAMPLE - invented mapping from the E-BOM designations of the IFC EBOM Compiler sample and of data/test-sets to the product class, nominal size and material the sourcing agent matches on; SYN classes are invented
 designation,req_class,req_dn,req_material
 SYN Round duct 100,SYN-EC201,100,galvanized steel
 SYN Round duct 250,SYN-EC201,250,galvanized steel
@@ -7,3 +7,14 @@ SYN Tee 250,SYN-EC203,250,galvanized steel
 SYN Tee 250 reducing,SYN-EC203,250,galvanized steel
 SYN Exhaust valve 125,SYN-EC204,125,steel
 SYN Copper pipe 15,SYN-EC101,15,copper
+SYN Round duct 125,SYN-EC201,125,galvanized steel
+SYN Round duct 160,SYN-EC201,160,galvanized steel
+SYN Round duct 200,SYN-EC201,200,galvanized steel
+SYN Bend 125,SYN-EC202,125,galvanized steel
+SYN Bend 160,SYN-EC202,160,galvanized steel
+SYN Tee 160,SYN-EC203,160,galvanized steel
+SYN Exhaust valve 100,SYN-EC204,100,steel
+SYN Supply valve 125,SYN-EC205,125,steel
+SYN Copper pipe 22,SYN-EC101,22,copper
+SYN Steel pipe 20,SYN-EC102,20,steel
+SYN Steel pipe 25,SYN-EC102,25,steel

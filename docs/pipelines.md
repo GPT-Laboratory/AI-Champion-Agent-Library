@@ -26,6 +26,10 @@ loader is `src/lib/server/pipelines.ts`.
 The example is built so the last step shows each sourcing outcome: the bend matches but is sold in packs of 5 (unit
 review), the 250 duct matches cleanly, the 100 duct has two suppliers (ambiguous).
 
+Larger inputs for testing are in `data/test-sets/` (40 and 160 elements, 10 and 16 notes; see its README): attach
+`element-facts-medium.txt` or `element-facts-large.txt` as your own element facts and paste the matching
+`scope-notes-*.txt`. The mapping and catalog excerpt cover every designation of those sets.
+
 All data is synthetic. Every result is a draft for expert review.
 
 ## Notes

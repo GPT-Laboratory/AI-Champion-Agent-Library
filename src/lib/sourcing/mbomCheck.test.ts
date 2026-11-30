@@ -144,9 +144,9 @@ describe('the tool step before the run', () => {
       read('data/pipelines/rules-to-mbom/catalog-excerpt.csv'),
     )
     expect(section(prepareSourcingUpload(h.text)!.text, TOOL_STAGES).slice(2)).toEqual([
-      '| EB-01 | SYN Bend 100 in K1 | SP-04 | SP-04 | SP-04 | matched: SP-04 |',
-      '| EB-02 | SYN Round duct 250 in K1 | SP-01, SP-02, SP-03 | SP-01 | SP-01 | matched: SP-01 |',
-      '| EB-03 | SYN Round duct 100 in K2 | SP-01, SP-02, SP-03 | SP-02, SP-03 | SP-02, SP-03 | ambiguous: SP-02, SP-03 |',
+      '| EB-01 | SYN Bend 100 in K1 | SP-04, SP-09 | SP-04 | SP-04 | matched: SP-04 |',
+      '| EB-02 | SYN Round duct 250 in K1 | SP-01, SP-02, SP-03, SP-07, SP-08 | SP-01 | SP-01 | matched: SP-01 |',
+      '| EB-03 | SYN Round duct 100 in K2 | SP-01, SP-02, SP-03, SP-07, SP-08 | SP-02, SP-03 | SP-02, SP-03 | ambiguous: SP-02, SP-03 |',
     ])
   })
 })
