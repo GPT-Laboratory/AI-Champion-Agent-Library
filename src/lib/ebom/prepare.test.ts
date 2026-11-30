@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { classRows, parseUpload } from './ebomJoin'
-import { EXCLUDED_BY, UNTIED_HEADING, prepareEbomUpload } from './prepare'
+import { classRows, decideElement, parseUpload } from './ebomJoin'
+import { EXCLUDED_BY, TOOL_COLUMNS, UNTIED_HEADING, prepareEbomUpload, toolColumns } from './prepare'
 
 const SAMPLE = readFileSync(join(process.cwd(), 'data/tryitout-prompts/ifc-ebom-compiler/sample-ifc-elements.txt'), 'utf8')
 const column = (text: string) => {
@@ -25,7 +25,7 @@ describe('prepareEbomUpload', () => {
     expect(column(r.text)).toMatchObject({ 'E-01': '-', 'E-05': 'rules:2', 'E-06': 'rules:1', 'E-07': '-', 'E-10': '-' })
     expect(untied(r.text)).toEqual(['rules:3: Insulation of cold-water pipes is billed by the insulation contractor'])
     expect(r.text).toContain('## RULES\nrules:1: system = SYN-SPRINKLER')
-    expect(r.note).toBe('tool step: excluded_by worked out for 11 elements from 2 rules (E-05 rules:2, E-06 rules:1); 1 not tied to data')
+    expect(r.note).toBe('tool step: excluded_by, block_known, catalogue_match and qty_source worked out for 11 elements from 2 rules (excluded: E-05 rules:2, E-06 rules:1); 1 not tied to data')
   })
 
   it('the hand-over from your run: every well-formed rule is applied first, whatever the later steps would say', () => {
@@ -51,7 +51,10 @@ describe('prepareEbomUpload', () => {
 
   it('never trusts an excluded_by column or an untied section the upload brought along; running it twice changes nothing', () => {
     const r = prepareEbomUpload(SAMPLE)!
-    const forged = r.text.replace(',agree,K1,-\n', ',agree,K1,rules:9\n').replace(`## ${UNTIED_HEADING}\n`, `## ${UNTIED_HEADING}\nrules:8: fake\n`)
+    const forged = r.text
+      .replace('E-01,IfcDuctSegment,Round duct,EXHAUST-2,250,straight,3.00,3.004,agree,K1,-,Y,SYN Round duct 250,stated', 'E-01,IfcDuctSegment,Round duct,EXHAUST-2,250,straight,3.00,3.004,agree,K1,rules:9,N,none,zero')
+      .replace(`## ${UNTIED_HEADING}\n`, `## ${UNTIED_HEADING}\nrules:8: fake\n`)
+    expect(forged).not.toBe(r.text)
     expect(prepareEbomUpload(forged)!.text).toBe(r.text)
     expect(prepareEbomUpload(r.text)!.text).toBe(r.text)
   })
@@ -59,5 +62,36 @@ describe('prepareEbomUpload', () => {
   it('an upload the helper cannot read is left alone', () => {
     expect(prepareEbomUpload('just some text')).toBeNull()
     expect(prepareEbomUpload(SAMPLE.replace('## BLOCKS', '## NOTHING'))).toBeNull()
+  })
+})
+
+describe('the four tool columns', () => {
+  /** The SKILL.md table: read the columns top to bottom, the first row that fits decides. */
+  function fromColumns(c: Record<string, string>): string {
+    if (c.excluded_by !== '-') return `exclude ${c.excluded_by}`
+    if (c.block_known === 'N') return 'review loc-review'
+    if (c.catalogue_match === 'none') return 'review no-catalogue'
+    if (c.catalogue_match === 'several') return 'review multi-catalogue'
+    return { count: 'bill count', zero: 'review zero-qty', stated: 'bill stated', geom: 'bill measured:geom', unsettled: 'review length-unsettled' }[c.qty_source]!
+  }
+
+  it('read with the skill\'s table, they give exactly the helper\'s decision for every element', () => {
+    const uploads = [
+      SAMPLE,
+      SAMPLE.replace('## RULES\n', '## RULES\ntext:5: type_name = Round duct -> exclude (S-6: x)\ntext:3: type_name = Exhaust valve -> exclude (S-4: y)\n'),
+      readFileSync(join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter/sample-ebom-input.txt'), 'utf8'),
+    ]
+    for (const t of uploads) {
+      const u = parseUpload(t)
+      for (const e of u.elements) {
+        const d = decideElement(e, u)
+        expect(fromColumns(toolColumns(e, u)), e.token).toBe(`${d.outcome} ${d.rule}`)
+      }
+    }
+  })
+
+  it('the columns are appended in a fixed order', () => {
+    const header = prepareEbomUpload(SAMPLE)!.text.split('\n').find((l) => l.startsWith('token,'))!
+    expect(header.endsWith(TOOL_COLUMNS.join(','))).toBe(true)
   })
 })

@@ -5,7 +5,8 @@
 // The rules are the lines of the task text (--task, as typed in the task box), or a `## RULE TEXT` section of the
 // upload. No network, no writes.
 // Usage: npx tsx scripts/rule-check.ts <upload.txt> [result.md] [--task <task.txt>]
-//        npx tsx scripts/rule-check.ts <upload.txt> --prepare   (the tool step before the run: adds ## VALUES)
+//        npx tsx scripts/rule-check.ts <upload.txt> --prepare [--task <task.txt>]   (the tool step before the run: adds
+//        ## VALUES and, with the notes, ## NOTE LOOKUP)
 // Exit codes: 0 ok (and a valid result), 1 problems found, 2 usage or validation error.
 import { readFileSync } from 'node:fs'
 import { isMainModule } from './is-main.js'
@@ -21,7 +22,7 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   const taskFile = t >= 0 ? args[t + 1] : undefined
   const [inFile, resFile] = args.filter((_, i) => t < 0 || (i !== t && i !== t + 1))
   if (!inFile || (t >= 0 && !taskFile)) {
-    console.error('usage: rule-check.ts <upload.txt> [result.md] [--task <task.txt>]')
+    console.error('usage: rule-check.ts <upload.txt> [result.md] [--task <task.txt>] | <upload.txt> --prepare [--task <task.txt>]')
     process.exit(2)
   }
   let a: string
@@ -36,7 +37,7 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     process.exit(2)
   }
   if (prepare) {
-    const p = prepareRuleUpload(a)
+    const p = prepareRuleUpload(a, task)
     if (!p) {
       console.error('error: the upload has no ## ELEMENTS section with a header')
       process.exit(2)

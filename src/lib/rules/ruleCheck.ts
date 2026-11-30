@@ -51,7 +51,17 @@ export const EXCLUSION_WORDINGS: readonly RegExp[] = [
   /\bexclud(?:e|es|ed|ing)\b/i,
 ]
 
-export const hasExclusionWording = (note: string): boolean => EXCLUSION_WORDINGS.some((r) => r.test(note))
+/** The first exclusion wording in the note as it is written there (lower case, spaces collapsed), or null. */
+export function exclusionWordingOf(note: string): string | null {
+  const hits = EXCLUSION_WORDINGS.flatMap((r) => {
+    const m = r.exec(note)
+    return m ? [{ at: m.index, text: m[0].toLowerCase().replace(/\s+/g, ' ') }] : []
+  })
+  hits.sort((a, b) => a.at - b.at)
+  return hits[0]?.text ?? null
+}
+
+export const hasExclusionWording = (note: string): boolean => exclusionWordingOf(note) !== null
 
 const normal = (s: string) => s.toLowerCase().replace(/[-_]/g, ' ').replace(/\s+/g, ' ').trim()
 
@@ -221,18 +231,45 @@ export function valuesSection(data: RuleData): string {
   return [`## ${VALUES_HEADING}`, '# Written by a tool before the run: the only values a rule may name, per ELEMENTS column. A block is named by its id, tab or title.', ...lines].join('\n')
 }
 
+export const LOOKUP_HEADING = 'NOTE LOOKUP'
+
+export interface NoteLookup {
+  id: string
+  text: string
+  /** The exclusion wording found, or null. */
+  wording: string | null
+  named: NamedValue[]
+}
+
+/** Per note: the exclusion wording it has and every value it names (the two lookups of the skill's step table). */
+export function noteLookups(input: RuleInput): NoteLookup[] {
+  return input.sentences.map((s) => ({ id: s.id, text: s.text, wording: exclusionWordingOf(s.text), named: namedValues(s.text, input) }))
+}
+
+const namedText = (n: NamedValue[]) => (n.length ? n.map((x) => `${x.field} = ${x.value}`).join('; ') : 'none')
+
+/** The `## NOTE LOOKUP` section the tool step writes: one line per note. */
+export function lookupSection(rows: NoteLookup[]): string {
+  return [
+    `## ${LOOKUP_HEADING}`,
+    '# Written by a tool before the run: per note (numbered as in the skill), the exclusion wording it has and every value of ## VALUES it names. Copy these; do not look them up again.',
+    ...rows.map((r) => `${r.id}: wording: ${r.wording ?? 'none'} | named: ${namedText(r.named)} | note: ${r.text}`),
+  ].join('\n')
+}
+
 /**
  * The tool step in front of scope-rule-drafter (src/lib/server/tryitout/preRunStep.ts): the upload with its
- * `## VALUES` section (re)written, so the model picks values from a list instead of reading them out of CSV rows.
- * Null when the upload has no readable ELEMENTS.
+ * `## VALUES` section (re)written, so the model picks values from a list instead of reading them out of CSV rows, and,
+ * when the notes can be read (the task text, or a `## RULE TEXT` section), a `## NOTE LOOKUP` section with each note's
+ * exclusion wording and named values. Null when the upload has no readable ELEMENTS.
  */
-export function prepareRuleUpload(text: string): { text: string; note: string } | null {
-  // Drop a VALUES section the upload brought along: it is rewritten, never trusted.
+export function prepareRuleUpload(text: string, task?: string): { text: string; note: string } | null {
+  // Drop VALUES and NOTE LOOKUP sections the upload brought along: they are rewritten, never trusted.
   const kept: string[] = []
   let skipping = false
   for (const l of text.replace(/\r\n?/g, '\n').split('\n')) {
     const h = /^##\s/.test(l.trim()) ? l.trim().replace(/^##\s+/, '').trim().toUpperCase() : null
-    if (h !== null) skipping = h === VALUES_HEADING
+    if (h !== null) skipping = h === VALUES_HEADING || h === LOOKUP_HEADING
     if (!skipping) kept.push(l)
   }
   let data: RuleData
@@ -244,7 +281,17 @@ export function prepareRuleUpload(text: string): { text: string; note: string } 
   }
   while (kept.length && kept[kept.length - 1].trim() === '') kept.pop()
   const counts = VALUE_COLUMNS.map((f) => `${(distinctValues(data)[f] ?? []).length} ${f}`).join(', ')
-  return { text: `${kept.join('\n')}\n${valuesSection(data)}\n`, note: `tool step: the values a rule may name listed for the model (${counts})` }
+  let lookups: NoteLookup[] | null = null
+  try {
+    lookups = noteLookups(parseRuleInput(kept.join('\n'), task))
+  } catch (e) {
+    if (!(e instanceof ParseError)) throw e
+  }
+  const body = `${kept.join('\n')}\n${valuesSection(data)}\n${lookups ? `${lookupSection(lookups)}\n` : ''}`
+  const notes = lookups
+    ? `; ${lookups.length} ${lookups.length === 1 ? 'note' : 'notes'} looked up (${lookups.filter((l) => l.wording).length} with an exclusion wording, ${lookups.filter((l) => l.named.length === 1).length} naming exactly one value)`
+    : '; no notes to look up'
+  return { text: body, note: `tool step: the values a rule may name listed for the model (${counts})${notes}` }
 }
 
 export function parseRuleResult(text: string): RuleResult {
@@ -340,10 +387,10 @@ export function checkRuleResult(inputText: string, resultText?: string, task?: s
   const got = result.mapping.map((r) => r.sentence)
   if (got.join(',') !== want.join(',')) problems.push(`mapping rows are ${got.join(', ') || 'none'}; expected one per sentence in input order: ${want.join(', ')}`)
   const used = new Map<string, string>()
-  const noteOf = new Map(input.sentences.map((x) => [x.id, x.text]))
+  const lookups = noteLookups(input)
+  const lookupOf = new Map(lookups.map((l) => [l.id, l]))
   for (const r of result.mapping) {
     const s = r.sentence
-    const note = noteOf.get(s) ?? ''
     if (!(OUTCOMES as readonly string[]).includes(r.outcome)) {
       problems.push(`${s}: outcome "${r.outcome}" is not rule or not-a-rule`)
       continue
@@ -358,17 +405,25 @@ export function checkRuleResult(inputText: string, resultText?: string, task?: s
         used.set(r.rule, s)
       }
       if (r.reason !== '-') problems.push(`${s}: a rule row must have reason "-", not "${r.reason}"`)
-      // The two parts of the skill a tool can check on the wording: an exclusion wording, and the value named.
-      if (note && !hasExclusionWording(note)) problems.push(`${s}: made a rule, but the note has no exclusion wording (a requirement or remark is not-an-exclusion)`)
-      if (note && rule) {
-        const named = namedValues(note, input)
-        if (!named.some((n) => n.field === rule.field && n.value === rule.value)) problems.push(`${s}: the note does not name "${rule.value}"; a rule's value must appear in its note`)
-        else if (named.length > 1) problems.push(`${s}: the note names more than one value (${named.map((n) => `${n.field} = ${n.value}`).join(', ')}); a rule on one of them excludes more than the note says`)
+      // The two lookups of the skill a tool can do on the note: an exclusion wording, and the values named. Each
+      // finding says what the step table gives from them.
+      const look = lookupOf.get(s)
+      if (look && !look.wording) problems.push(`${s}: made a rule, but the note has no exclusion wording -> expected not-a-rule (not-an-exclusion)`)
+      else if (look && rule) {
+        const named = look.named
+        const on = `${rule.field} = ${rule.value}`
+        if (named.length === 0) problems.push(`${s}: made the rule ${on}, but the note names no value of the data -> expected not-a-rule (no-field-value, or not-about-elements)`)
+        else if (named.length > 1) problems.push(`${s}: made the rule ${on}, but the note names ${named.length} values (${namedText(named)}) -> expected not-a-rule (more-than-one-condition)`)
+        else if (named[0].field !== rule.field || named[0].value !== rule.value) problems.push(`${s}: made the rule ${on}, but the note names only ${namedText(named)} -> expected a rule on that value, or not-a-rule if the note narrows it`)
       }
     } else {
       if (r.rule !== '-' || r.field !== '-' || r.value !== '-') problems.push(`${s}: a not-a-rule row must have "-" in rule, field and value`)
       if (!(REASONS as readonly string[]).includes(r.reason)) problems.push(`${s}: reason "${r.reason}" is not one of ${REASONS.join(', ')}`)
-      else if (r.reason === 'not-an-exclusion' && hasExclusionWording(note)) problems.push(`${s}: the note has an exclusion wording, so it is not not-an-exclusion`)
+      else {
+        const look = lookupOf.get(s)
+        if (r.reason === 'not-an-exclusion' && look?.wording) problems.push(`${s}: reason not-an-exclusion, but the note has the exclusion wording "${look.wording}"`)
+        if (r.reason === 'no-field-value' && look && look.named.length > 0) problems.push(`${s}: reason no-field-value, but the note names ${namedText(look.named)} (no-field-value is for a note that names no value)`)
+      }
     }
   }
   for (const p of parsed) if (!used.has(p.id)) problems.push(`${p.id}: no mapping row names this rule`)
@@ -396,6 +451,16 @@ export function checkRuleResult(inputText: string, resultText?: string, task?: s
     '',
     '## Dry run (which elements each rule would exclude)',
     dryRun.length ? table(['rule', 'field', 'value', 'excludes'], dryRun.map((d) => [d.rule, d.field, d.value, d.excludes.join(', ') || 'nothing'])) : 'no rules',
+    '',
+    '## Per note: what the tool found and what the agent made of it',
+    table(
+      ['note', 'exclusion wording', 'values named', 'agent'],
+      lookups.map((l) => {
+        const m = result.mapping.find((x) => x.sentence === l.id)
+        const agent = !m ? 'not mapped' : m.outcome === 'rule' ? `rule ${m.field} = ${m.value}` : `${m.outcome} (${m.reason})`
+        return [l.id, l.wording ?? 'none', namedText(l.named), agent]
+      }),
+    ),
   ]
   return { code: problems.length ? 1 : 0, out: out.join('\n'), problems, dryRun }
 }

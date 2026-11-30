@@ -135,7 +135,7 @@ export async function runJobInContainer(jobId: string): Promise<void> {
     if (upload !== null) {
       // Only an agent with a step gets its upload rewritten; every other upload is staged byte for byte.
       const content = PRE_RUN_STEPS.has(slug)
-        ? new TextEncoder().encode(applyPreRunStep(jobId, slug, new TextDecoder('utf-8').decode(upload)))
+        ? new TextEncoder().encode(applyPreRunStep(jobId, slug, new TextDecoder('utf-8').decode(upload), job.task))
         : upload
       staged.push({ path: `${jobId}/input/upload.txt`, content })
     }
