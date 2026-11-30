@@ -63,12 +63,12 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
   'scope-rule-drafter': {
     helper: 'rule-check',
     before: {
-      command: 'node scripts/rule-check.mjs ebom-data.txt --prepare --task notes.txt > upload.txt',
+      command: 'node scripts/rule-check.mjs element-facts.txt --prepare --task notes.txt > upload.txt',
       required: false,
       what: 'Adds the ## VALUES list (the only values a rule may name) and, from the notes in notes.txt, the ## NOTE LOOKUP lines (each note\'s exclusion wording and named values). Give the skill upload.txt and the same notes as the task (without it the skill does the lookups itself, less reliably).',
     },
     after: {
-      command: check('rule-check', 'ebom-data.txt', ' --task notes.txt'),
+      command: check('rule-check', 'element-facts.txt', ' --task notes.txt'),
       what: 'Checks every rule (shape, field and value in the data, exclusion wording, value named in its note) and shows which elements each rule would exclude.',
     },
   },
@@ -94,7 +94,12 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
   },
   'product-sourcing-mbom': {
     helper: 'sourcing-match',
-    after: { command: check('sourcing-match', 'upload.txt'), what: 'Checks the per-line rows, the M-BOM draft and the open items cell by cell against the skill\'s matching rules; without result.md it prints the reference result.' },
+    before: {
+      command: 'node scripts/sourcing-match.mjs upload.txt --prepare > prepared.txt',
+      required: false,
+      what: 'Does the matching: adds the MATCHING STAGES table (catalog rows left after the class, size and material tests) and the LINE DECISIONS table. Give the skill prepared.txt (without it the skill does the matching itself, less reliably).',
+    },
+    after: { command: check('sourcing-match', 'upload.txt'), what: 'Checks the matching stages, the per-line rows, the M-BOM draft and the open items cell by cell against the skill\'s matching rules; without result.md it prints the reference result.' },
   },
 }
 

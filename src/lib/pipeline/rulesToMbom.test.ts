@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 const PIPE = 'data/pipelines/rules-to-mbom'
 const MAPPING = read(`${PIPE}/designation-mapping.csv`)
 const CATALOG = read(`${PIPE}/catalog-excerpt.csv`)
-const RULE_DATA = read('data/tryitout-prompts/scope-rule-drafter/sample-ebom-input.txt')
+const RULE_DATA = read('data/tryitout-prompts/scope-rule-drafter/sample-element-facts.txt')
 const RULE_KEY = read('data/tryitout-prompts/scope-rule-drafter/example-result.md')
 const IFC_SAMPLE = read('data/tryitout-prompts/ifc-ebom-compiler/sample-ifc-elements.txt')
 const IFC_KEY = read('data/tryitout-prompts/ifc-ebom-compiler/example-result.md')
@@ -70,7 +70,7 @@ describe('E-BOM -> sourcing input', () => {
 })
 
 describe('the whole chain, with tools only', () => {
-  it('rule key -> spliced into the rule agent\'s E-BOM data -> the E-BOM tool -> the sourcing input', () => {
+  it('rule key -> spliced into the rule agent\'s element facts -> the E-BOM tool -> the sourcing input', () => {
     const upload = ebomUpload(RULE_DATA, rulesOfResult(RULE_KEY), 'add')
     const h = sourcingInput(upload, toolResult(upload), MAPPING, CATALOG)
     expect(h.problems).toEqual([])

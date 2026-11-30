@@ -5,7 +5,7 @@ import { parseUpload } from '$lib/ebom/ebomJoin'
 import { rulesBlockOf, spliceRules } from './splice'
 
 const DIR = join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter')
-const SAMPLE = readFileSync(join(DIR, 'sample-ebom-input.txt'), 'utf8')
+const SAMPLE = readFileSync(join(DIR, 'sample-element-facts.txt'), 'utf8')
 const KEY = readFileSync(join(DIR, 'example-result.md'), 'utf8')
 const LINES = rulesBlockOf(KEY)
 const section = (t: string, name: string) => {

@@ -18,7 +18,7 @@ About a third of the skills are only complete with their tool:
 
 | Tool runs | Agents | Without it |
 |---|---|---|
-| Before the skill (required) | warranty, procurement lead time, material delivery (precomputed date and status columns); Scope Rule Drafter (`--prepare --task notes.txt`: the `## VALUES` list and the `## NOTE LOOKUP` lines); IFC EBOM Compiler (`--prepare`: the four tool columns and the untied rules) | the skill does not work on raw input (the rule agent and the E-BOM compiler fall back to doing it themselves, less reliably) |
+| Before the skill (required) | warranty, procurement lead time, material delivery (precomputed date and status columns); Scope Rule Drafter (`--prepare --task notes.txt`: the `## VALUES` list and the `## NOTE LOOKUP` lines); IFC EBOM Compiler (`--prepare`: the four tool columns and the untied rules); Product Sourcing (`--prepare`: the matching stages and line decisions) | the skill does not work on raw input (the rule agent, the E-BOM compiler and product sourcing fall back to doing it themselves, less reliably) |
 | After the skill | IFC EBOM Compiler (check, E-BOM lines and sticks), QTO (totals), carbon (stage totals, option comparison), BMS (statuses), quote comparison (weighted scores), clash prioritization (pattern groups, findings for the RFI agent), product sourcing and the rule agent (checks) | the result has cells left to a tool, or is unchecked |
 | None | the other agents | `SKILL.md` is the whole skill |
 

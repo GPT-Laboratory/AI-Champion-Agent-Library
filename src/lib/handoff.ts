@@ -1,5 +1,5 @@
 // Hand-over of one agent's result to another agent's Try It Out panel, in the browser (docs/tryitout-example.md).
-// The sending panel builds the next agent's upload (e.g. the scope rules spliced into the E-BOM data), keeps it in
+// The sending panel builds the next agent's upload (e.g. the scope rules spliced into the element facts), keeps it in
 // sessionStorage and opens the other agent's page; that panel takes it once and attaches it as its file. Nothing is
 // sent to the server and nothing goes into the URL.
 import { rulesBlockOf, spliceRules } from './rules/splice'
@@ -21,10 +21,10 @@ export const HANDOFFS: ReadonlyMap<string, Handoff> = new Map<string, Handoff>([
       label: 'Use these rules in the IFC EBOM Compiler',
       build: (upload, result) => {
         const lines = rulesBlockOf(result)
-        // The rules go into E-BOM data; without its ELEMENTS section (e.g. a run with no file) there is nothing to hand.
+        // The rules go into the element facts; without its ELEMENTS section (e.g. a run with no file) there is nothing to hand.
         if (lines.length === 0 || !/^##\s+ELEMENTS\s*$/im.test(upload)) return null
         return {
-          fileName: 'ebom-upload-with-rules.txt',
+          fileName: 'element-facts-with-rules.txt',
           text: spliceRules(upload, lines, 'add'),
           note: `From the Scope Rule Drafter: ${lines.length} ${lines.length === 1 ? 'rule' : 'rules'} added to ## RULES of the upload (its sentences removed).`,
         }

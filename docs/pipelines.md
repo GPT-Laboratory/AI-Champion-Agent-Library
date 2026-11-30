@@ -6,18 +6,18 @@ unchanged), so each step gets its own tool step, tool check and download, exactl
 
 ## Plain-language rules to E-BOM to M-BOM
 
-Page: `/pipelines/rules-to-mbom`. Definition: `data/pipelines/rules-to-mbom/pipeline.yaml`. Ways in: the "Pipelines"
-link in the header (the list `/pipelines`, every folder of `data/pipelines`) and each member agent's page ("Step n of
+Page: `/pipelines/rules-to-mbom`. Definition: `data/pipelines/rules-to-mbom/pipeline.yaml`. Ways in: the "Agent pipelines"
+link in the catalog's filter bar, next to Status (the list `/pipelines`, every folder of `data/pipelines`) and each member agent's page ("Step n of
 the pipeline …").
 
 | # | What happens | Who |
 |---|---|---|
-| Inputs | E-BOM data (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). | you |
+| Inputs | Element facts (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). | you |
 | 1 | Scope Rule Drafter: notes to scope rules; the rule-check tool checks them and shows what each excludes. | model, tool |
-| Gate 1 | The rules, editable. "Approve and continue" puts them into `## RULES` of the E-BOM data (`ebomUpload`, the same splice as the one-click hand-over). | you, tool |
+| Gate 1 | The rules, editable. "Approve and continue" puts them into `## RULES` of the element facts (`ebomUpload`, the same splice as the one-click hand-over). | you, tool |
 | 2 | IFC EBOM Compiler on that data; its tool step works out the rules, block, catalogue match and quantity source per element (four columns) and its check compares every class row with the ebom-join helper; `ebom.xlsx` is offered. | model, tool |
 | Gate 2 | The ebom-join tool joins the class rows into E-BOM lines (block x designation, metres up to whole 3 m sticks) and maps each designation to product class, size and material (`designation-mapping.csv`). Rows that break the contract stop the pipeline here. | tool, you |
-| 3 | Product Sourcing E-BOM to M-BOM on those lines and the catalog excerpt (`catalog-excerpt.csv`): matched, ambiguous or no-match per line, an M-BOM draft and open items; the sourcing-match tool checks every cell. | model, tool |
+| 3 | Product Sourcing E-BOM to M-BOM on those lines and the catalog excerpt (`catalog-excerpt.csv`); its tool step does the matching and shows it as stages (same class, then size, then material): matched, ambiguous or no-match per line, an M-BOM draft and open items; the sourcing-match tool checks every cell. | model, tool |
 
 The tool steps are `src/lib/pipeline/rulesToMbom.ts` (pure, tested in `rulesToMbom.test.ts`, including the whole chain
 run with tools only). The page is `src/routes/pipelines/[slug]` with `src/lib/components/PipelineRunner.svelte`; the
@@ -25,6 +25,10 @@ loader is `src/lib/server/pipelines.ts`.
 
 The example is built so the last step shows each sourcing outcome: the bend matches but is sold in packs of 5 (unit
 review), the 250 duct matches cleanly, the 100 duct has two suppliers (ambiguous).
+
+Larger inputs for testing are in `data/test-sets/` (40 and 160 elements, 10 and 16 notes; see its README): attach
+`element-facts-medium.txt` or `element-facts-large.txt` as your own element facts and paste the matching
+`scope-notes-*.txt`. The mapping and catalog excerpt cover every designation of those sets.
 
 All data is synthetic. Every result is a draft for expert review.
 

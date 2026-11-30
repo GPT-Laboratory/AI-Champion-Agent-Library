@@ -1,0 +1,51 @@
+# SYNTHETIC TEST SET - invented E-BOM lines and product catalog excerpt; no real supplier, product or price
+## E-BOM
+line_id,description,req_class,req_dn,req_material,qty,unit
+BL-01,Exhaust duct,SYN-EC201,100,galvanized steel,224,m
+BL-02,Supply duct,SYN-EC201,125,galvanized steel,111,m
+BL-03,Supply duct,SYN-EC201,160,galvanized steel,130,m
+BL-04,Kitchen exhaust duct,SYN-EC201,250,galvanized steel,99,m
+BL-05,Duct bend,SYN-EC202,100,galvanized steel,15,pcs
+BL-06,Duct bend,SYN-EC202,125,galvanized steel,25,pcs
+BL-07,Duct tee,SYN-EC203,250,galvanized steel,36,pcs
+BL-08,Exhaust valve,SYN-EC204,100,steel,2,pcs
+BL-09,Exhaust valve,SYN-EC204,125,,7,pcs
+BL-10,Water pipe,SYN-EC101,15,copper,120,m
+BL-11,Water pipe,SYN-EC101,22,copper,229,m
+BL-12,Heating pipe,SYN-EC102,20,steel,178,m
+BL-13,Heating pipe,SYN-EC102,25,steel,113,m
+BL-14,Expansion vessel,SYN-EC106,,steel,2,pcs
+BL-15,Circulation pump,SYN-EC104,,cast iron,35,pcs
+BL-16,Floor drain,SYN-EC109,50,stainless,8,pcs
+BL-17,Circulation pump,SYN-EC104,,cast iron,7,pcs
+BL-18,Floor drain,SYN-EC109,50,stainless,40,pcs
+BL-19,Circulation pump,SYN-EC104,,cast iron,40,pcs
+BL-20,Exhaust valve,SYN-EC204,100,steel,7,pcs
+BL-21,Expansion vessel,SYN-EC106,,steel,37,pcs
+BL-22,Supply duct,SYN-EC201,160,galvanized steel,62,m
+BL-23,Water pipe,SYN-EC101,22,copper,166,m
+BL-24,Water pipe,SYN-EC101,15,copper,196,m
+BL-25,Water pipe,SYN-EC101,22,copper,232,m
+BL-26,Exhaust valve,SYN-EC204,100,steel,6,pcs
+BL-27,Water pipe,SYN-EC101,15,copper,65,m
+BL-28,Exhaust duct,SYN-EC201,100,galvanized steel,90,m
+BL-29,Water pipe,SYN-EC101,15,copper,202,m
+BL-30,Kitchen exhaust duct,SYN-EC201,250,galvanized steel,83,m
+## CATALOG EXCERPT
+product_id,supplier,name,class,dn,material,sales_unit,in_stock
+SP-01,SynSupplier A,Spiral duct 100 galvanized,SYN-EC201,100,galvanized steel,m,Y
+SP-02,SynSupplier B,Spiral duct 100 galvanized,SYN-EC201,100,galvanized steel,m,N
+SP-03,SynSupplier A,Spiral duct 125 galvanized,SYN-EC201,125,galvanized steel,m,Y
+SP-04,SynSupplier A,Spiral duct 160 galvanized,SYN-EC201,160,galvanized steel,m,Y
+SP-05,SynSupplier C,Spiral duct 250 stainless,SYN-EC201,250,stainless steel,m,Y
+SP-06,SynSupplier B,Bend 90 100 galvanized pack of 5,SYN-EC202,100,galvanized steel,pack5,Y
+SP-07,SynSupplier A,Bend 90 125 galvanized,SYN-EC202,125,galvanized steel,pcs,Y
+SP-08,SynSupplier A,Tee 160 galvanized,SYN-EC203,160,galvanized steel,pcs,Y
+SP-09,SynSupplier A,Exhaust valve 100,SYN-EC204,100,steel,pcs,Y
+SP-10,SynSupplier C,Exhaust valve 125,SYN-EC204,125,steel,pcs,N
+SP-11,SynSupplier A,Copper pipe 15 straight,SYN-EC101,15,copper,m,Y
+SP-12,SynSupplier B,Copper pipe 22 straight,SYN-EC101,22,copper,m,Y
+SP-13,SynSupplier C,Copper pipe 22 coil 50 m,SYN-EC101,22,copper,coil50,Y
+SP-14,SynSupplier B,Steel pipe 20 welded,SYN-EC102,20,steel,m,Y
+SP-15,SynSupplier A,Expansion vessel 18 l,SYN-EC106,,stainless steel,pcs,Y
+SP-16,SynSupplier B,Circulation pump 25-60,SYN-EC104,,cast iron,pcs,Y

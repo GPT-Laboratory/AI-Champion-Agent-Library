@@ -6,3 +6,11 @@ SP-03,SynSupplier B,Spiral duct 100 galvanized,SYN-EC201,100,galvanized steel,m,
 SP-04,SynSupplier B,Bend 90 100 galvanized pack of 5,SYN-EC202,100,galvanized steel,pack5,Y
 SP-05,SynSupplier A,Copper pipe 15 straight,SYN-EC101,15,copper,m,Y
 SP-06,SynSupplier A,Exhaust valve 125,SYN-EC204,125,steel,pcs,Y
+SP-07,SynSupplier A,Spiral duct 125 galvanized,SYN-EC201,125,galvanized steel,m,Y
+SP-08,SynSupplier B,Spiral duct 160 galvanized,SYN-EC201,160,galvanized steel,m,Y
+SP-09,SynSupplier A,Bend 90 125 galvanized,SYN-EC202,125,galvanized steel,pcs,Y
+SP-10,SynSupplier A,Exhaust valve 100,SYN-EC204,100,steel,pcs,Y
+SP-11,SynSupplier A,Copper pipe 22 straight,SYN-EC101,22,copper,m,Y
+SP-12,SynSupplier B,Copper pipe 22 coil 50 m,SYN-EC101,22,copper,coil50,Y
+SP-13,SynSupplier B,Steel pipe 20 welded,SYN-EC102,20,steel,m,Y
+SP-14,SynSupplier C,Supply valve 125,SYN-EC205,125,steel,pcs,N

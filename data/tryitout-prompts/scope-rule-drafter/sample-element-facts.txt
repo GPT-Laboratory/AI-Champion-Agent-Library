@@ -1,5 +1,5 @@
 # SYNTHETIC SAMPLE - invented data for an invented building, not from any real project
-# E-BOM input without scope rules: the blocks, catalogue and element facts of the ifc-ebom-compiler sample; SYN designations are invented
+# Element facts without scope rules: the blocks, catalogue and elements of the ifc-ebom-compiler sample; SYN designations are invented
 ## BLOCKS
 block_id,discipline,tab,title
 K1,IV,2nd floor,Staircase B apartments

@@ -128,7 +128,7 @@ describe('post-run check, container path', () => {
   it('scope-rule-drafter: the tool step reads the notes from the task and writes the note lookup into the upload', async () => {
     const dir = 'data/tryitout-prompts/scope-rule-drafter'
     const notes = 'Exhaust valves in the basement storage rooms are supplied by the owner.\nKitchen hood ducts are delivered by the kitchen supplier.'
-    const r = await run('scope-rule-drafter', readFileSync(`${dir}/sample-ebom-input.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'), notes)
+    const r = await run('scope-rule-drafter', readFileSync(`${dir}/sample-element-facts.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'), notes)
     expect(r.staged!.task).toBe(notes)
     expect(r.staged!.upload).toContain('\n## NOTE LOOKUP\n')
     expect(r.staged!.upload).toContain('S-1: wording: supplied by | named: type_name = Exhaust valve; loc_block = K2 | note: Exhaust valves')
@@ -136,6 +136,18 @@ describe('post-run check, container path', () => {
     const step = r.events.findIndex((e) => e.endsWith('; 2 notes looked up (2 with an exclusion wording, 0 naming exactly one value)'))
     expect(step).toBeGreaterThan(-1)
     expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
+  })
+
+  it('product-sourcing-mbom: the tool step writes the matching stages and line decisions into the staged upload', async () => {
+    const dir = 'data/tryitout-prompts/product-sourcing-mbom'
+    const r = await run('product-sourcing-mbom', readFileSync(`${dir}/sample-ebom-catalog.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'))
+    expect(r.staged!.upload).toContain('\n## MATCHING STAGES\n')
+    expect(r.staged!.upload).toContain('| BL-03 | Expansion vessel | CP-05 | CP-05 (any size) | none (steel wanted) | no-match |')
+    expect(r.staged!.upload).toContain('\n## LINE DECISIONS\n')
+    const step = r.events.indexOf('tool step: 6 E-BOM lines matched against 6 catalog rows (3 matched, 1 ambiguous, 2 no-match)')
+    expect(step).toBeGreaterThan(-1)
+    expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
+    expect(r.events.some((e) => e.startsWith('helper check: every checked cell matches the sourcing-match helper'))).toBe(true)
   })
 
   it('other agents: the upload is staged byte for byte, with no tool step', async () => {

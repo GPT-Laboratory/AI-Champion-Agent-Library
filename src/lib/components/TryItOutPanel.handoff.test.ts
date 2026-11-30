@@ -22,13 +22,13 @@ vi.mock('$app/navigation', () => ({
 }))
 
 const read = (slug: string, f: string) => readFileSync(join(process.cwd(), 'data/tryitout-prompts', slug, f), 'utf8')
-const RULES_SAMPLE = read('scope-rule-drafter', 'sample-ebom-input.txt')
+const RULES_SAMPLE = read('scope-rule-drafter', 'sample-element-facts.txt')
 const RULES_KEY = read('scope-rule-drafter', 'example-result.md')
 const rulesExample = {
   task: 'Exclude all sprinkler elements.\nRound ducts are not part of this contract.',
-  file: { name: 'sample-ebom-input.txt', text: RULES_SAMPLE },
+  file: { name: 'sample-element-facts.txt', text: RULES_SAMPLE },
   result: { label: 'Not a model run.', text: RULES_KEY },
-  labels: { task: 'Scope rules in your own words, one per line', file: 'E-BOM input file the rules apply to', hint: 'The rules are matched against the elements of the attached E-BOM file.', placeholder: 'One rule per line' },
+  labels: { task: 'Scope rules in your own words, one per line', file: 'Element facts the rules apply to', hint: 'The rules are matched against the attached element facts.', placeholder: 'One rule per line' },
 }
 const ifcExample = {
   task: 'Compile the attached upload',
@@ -70,7 +70,7 @@ describe('sending: the scope rule drafter', () => {
     await fireEvent.click(byText(container, LABEL)!)
     expect(opened).toEqual(['ifc-ebom-compiler'])
     const stored = JSON.parse(sessionStorage.getItem(HANDOFF_KEY)!)
-    expect(stored).toMatchObject({ from: 'scope-rule-drafter', to: 'ifc-ebom-compiler', fileName: 'ebom-upload-with-rules.txt' })
+    expect(stored).toMatchObject({ from: 'scope-rule-drafter', to: 'ifc-ebom-compiler', fileName: 'element-facts-with-rules.txt' })
     expect(stored.text).toContain('## RULES\ntext:1: system = SYN-SPRINKLER')
     expect(stored.text).not.toContain('## RULE TEXT')
     expect(api!.requests).toHaveLength(0) // no request, no model call
@@ -103,7 +103,7 @@ describe('the rule agent panel wording', () => {
   it('names the task box and the file for the rules, with the hint tied to the task box', () => {
     const { container } = render(TryItOutPanel, { props: { agentId: 'scope-rule-drafter', example: rulesExample } })
     const labels = Array.from(container.querySelectorAll('label')).map((l) => l.textContent?.trim())
-    expect(labels).toEqual(['Scope rules in your own words, one per line', 'E-BOM input file the rules apply to'])
+    expect(labels).toEqual(['Scope rules in your own words, one per line', 'Element facts the rules apply to'])
     const box = container.querySelector('textarea')!
     expect(box.value).toBe(rulesExample.task)
     expect(box.getAttribute('placeholder')).toBe('One rule per line')
@@ -125,7 +125,7 @@ describe('receiving: the IFC EBOM Compiler', () => {
   const handOver = (to = 'ifc-ebom-compiler') =>
     sessionStorage.setItem(
       HANDOFF_KEY,
-      JSON.stringify({ from: 'scope-rule-drafter', to, fileName: 'ebom-upload-with-rules.txt', text: '## RULES\ntext:1: a = b -> exclude (S-1: s)\n## ELEMENTS\nx', note: 'From the Scope Rule Drafter: 1 rule added.', at: Date.now() }),
+      JSON.stringify({ from: 'scope-rule-drafter', to, fileName: 'element-facts-with-rules.txt', text: '## RULES\ntext:1: a = b -> exclude (S-1: s)\n## ELEMENTS\nx', note: 'From the Scope Rule Drafter: 1 rule added.', at: Date.now() }),
     )
 
   it('attaches the handed-over file with a note; Run sends it; the example is one click away', async () => {
@@ -133,7 +133,7 @@ describe('receiving: the IFC EBOM Compiler', () => {
     const { container } = render(TryItOutPanel, { props: { agentId: 'ifc-ebom-compiler', example: ifcExample } })
     await tick()
     expect(container.textContent).toContain('From the Scope Rule Drafter: 1 rule added.')
-    expect(container.textContent).toContain('Attached: ebom-upload-with-rules.txt')
+    expect(container.textContent).toContain('Attached: element-facts-with-rules.txt')
     expect(container.textContent).not.toContain('(example input)')
     expect(byText(container, 'Use example file')).toBeUndefined() // only the note's own link
     expect(sessionStorage.getItem(HANDOFF_KEY)).toBeNull() // taken once

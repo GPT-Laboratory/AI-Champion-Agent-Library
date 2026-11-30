@@ -34,7 +34,7 @@ describe('pipeline definitions', () => {
     expect(await pipelinesOf('a', root)).toEqual([]) // a broken pipeline never breaks an agent page
   })
 
-  it('the page data: titles, the agents\' example tasks, the E-BOM data, mapping and catalog', async () => {
+  it('the page data: titles, the agents\' example tasks, the element facts, mapping and catalog', async () => {
     const page = (await loadPipelinePage('rules-to-mbom'))!
     expect(page.steps.map((s) => [s.slug, s.runnable])).toEqual([
       ['scope-rule-drafter', true],
@@ -42,7 +42,7 @@ describe('pipeline definitions', () => {
       ['product-sourcing-mbom', true],
     ])
     expect(page.steps[0].task.split('\n')[0]).toBe('Sprinkler piping is delivered by the sprinkler contractor.')
-    expect(page.data.name).toBe('sample-ebom-input.txt')
+    expect(page.data.name).toBe('sample-element-facts.txt')
     expect(page.mapping).toContain('designation,req_class,req_dn,req_material')
     expect(page.catalog).toContain('product_id,supplier,name,class,dn,material,sales_unit,in_stock')
   })

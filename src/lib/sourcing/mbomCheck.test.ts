@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkSourcingResult, matchLines, parseSourcingInput, referenceResult, runCli, sourcingSummary } from './mbomCheck'
+import { MBOM_COLS, PER_LINE_COLS, STAGE_COLS, STAGES_TEXT, TOOL_DECISIONS, TOOL_STAGES, checkSourcingResult, matchLines, parseSourcingInput, prepareSourcingUpload, referenceResult, runCli, sourcingSummary } from './mbomCheck'
 import { sourcingInput } from '$lib/pipeline/rulesToMbom'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
@@ -24,9 +24,10 @@ describe('the skill\'s equality rules on the sample', () => {
     ])
     expect(r[4].note).toBe('unit E-BOM pcs vs sales_unit pack10')
     expect(r[5].note).toBe('underspecified')
-    // The worked check line of SKILL.md is what the helper writes.
-    const worked = /`(BL-06 CP-06: [^`]+)`/.exec(SKILL)![1]
-    expect(referenceResult(parseSourcingInput(SAMPLE))).toContain(worked)
+    // The skill's output headers are the helper's columns, and the stages sentence is the helper's.
+    const header = (cols: readonly string[]) => `| ${cols.join(' | ')} |\n|${cols.map(() => '---').join('|')}|`
+    for (const cols of [STAGE_COLS, PER_LINE_COLS, MBOM_COLS]) expect(SKILL).toContain(header(cols))
+    expect(referenceResult(parseSourcingInput(SAMPLE))).toContain(STAGES_TEXT)
   })
 
   it('the saved example result is the helper\'s reference and passes its check', () => {
@@ -59,9 +60,37 @@ describe('checking a result', () => {
     expect(problems(relaxed)).toEqual([])
   })
 
-  it('unreadable input or result is code 2', () => {
+  it('an unreadable input is code 2; a result without the sections gets one finding per missing section', () => {
     expect(runCli('no sections', KEY).code).toBe(2)
-    expect(runCli(SAMPLE, 'prose').out).toBe('error: no `## Per-line rows` section in the result')
+    expect(checkSourcingResult(SAMPLE, 'prose').problems).toEqual([
+      'no `## Matching stages` section',
+      'no `## Per-line rows` section',
+      'no `## M-BOM draft` section',
+      'no `## Open items for the engineer` section',
+    ])
+  })
+
+  it('an M-BOM draft that is not a table is one finding; the other sections are still checked (the pipeline run)', () => {
+    const csvDraft = KEY.replace(
+      /## M-BOM draft\n[\s\S]*?\n\n/,
+      '## M-BOM draft\nline_id,product_id,supplier,qty,unit,sales_unit\nBL-01,CP-01,SynSupplier A,120,m,m\n\n',
+    )
+    const r = checkSourcingResult(SAMPLE, csvDraft)
+    expect(r.code).toBe(1)
+    expect(r.problems).toEqual(['M-BOM draft: no table under `## M-BOM draft` (write a markdown table with the header | line_id | product_id | supplier | qty | unit | sales_unit |, or none)'])
+    // A table without the outer pipes is read as a table.
+    const bare = KEY.replace(/^\| (BL-0\d \| CP-0\d .*) \|$/gm, '$1').replace('| line_id | product_id | supplier | qty | unit | sales_unit |', 'line_id | product_id | supplier | qty | unit | sales_unit')
+    expect(bare).not.toBe(KEY)
+    expect(checkSourcingResult(SAMPLE, bare).problems).toEqual([])
+  })
+
+  it('the matching stages are checked per stage; notes in parentheses are free text', () => {
+    expect(problems(KEY.replace('| BL-02 | Radiator valve | CP-02, CP-03 | CP-02, CP-03 | CP-02, CP-03 | ambiguous: CP-02, CP-03 |', '| BL-02 | Radiator valve | CP-02, CP-03 | CP-02 | CP-02 | matched: CP-02 |'))).toEqual([
+      'BL-02 (Matching stages): + same size is "CP-02", helper says "CP-02, CP-03"',
+      'BL-02 (Matching stages): + same material is "CP-02", helper says "CP-02, CP-03"',
+      'BL-02 (Matching stages): status is "matched: CP-02", helper says "ambiguous: CP-02, CP-03"',
+    ])
+    expect(problems(KEY.replace('none (steel wanted)', 'none').replace('CP-06 (any size)', 'CP-06'))).toEqual([])
   })
 })
 
@@ -80,5 +109,44 @@ describe('in the pipeline', () => {
       'EB-03 ambiguous null YES',
     ])
     expect(r[2].note).toBe('stock=N for SP-03')
+  })
+})
+
+describe('the tool step before the run', () => {
+  /** The table rows under `## <h>` (header and separator included). */
+  const section = (t: string, h: string) => {
+    const ls = t.split('\n')
+    const i = ls.indexOf(`## ${h}`)
+    const end = ls.findIndex((l, j) => j > i && l.startsWith('## '))
+    return ls.slice(i + 1, end < 0 ? undefined : end).filter((l) => l.startsWith('|'))
+  }
+
+  it('writes the stages and the per-line decisions; the result copies them; given sections are replaced', () => {
+    const p = prepareSourcingUpload(SAMPLE)!
+    expect(p.note).toBe('tool step: 6 E-BOM lines matched against 6 catalog rows (3 matched, 1 ambiguous, 2 no-match)')
+    // The key's two tables are exactly the tool's: the model only copies.
+    expect(section(p.text, TOOL_STAGES)).toEqual(section(KEY, 'Matching stages'))
+    expect(section(p.text, TOOL_DECISIONS)).toEqual(section(KEY, 'Per-line rows'))
+    expect(p.text.startsWith(SAMPLE.trimEnd())).toBe(true)
+    // Forged sections are dropped and rewritten; preparing twice changes nothing; the check reads the prepared upload.
+    const forged = p.text.replace('| BL-04 | Floor drain | none (no row of class SYN-EC109) | - | - | no-match |', '| BL-04 | Floor drain | CP-01 | CP-01 | CP-01 | matched: CP-01 |')
+    expect(forged).not.toBe(p.text)
+    expect(prepareSourcingUpload(forged)!.text).toBe(p.text)
+    expect(checkSourcingResult(p.text, KEY).problems).toEqual([])
+    expect(prepareSourcingUpload('no sections')).toBeNull()
+  })
+
+  it('the pipeline hand-over: the stages show why EB-03 has two candidates', () => {
+    const h = sourcingInput(
+      read('data/tryitout-prompts/ifc-ebom-compiler/sample-ifc-elements.txt'),
+      read('data/tryitout-prompts/ifc-ebom-compiler/example-result.md'),
+      read('data/pipelines/rules-to-mbom/designation-mapping.csv'),
+      read('data/pipelines/rules-to-mbom/catalog-excerpt.csv'),
+    )
+    expect(section(prepareSourcingUpload(h.text)!.text, TOOL_STAGES).slice(2)).toEqual([
+      '| EB-01 | SYN Bend 100 in K1 | SP-04, SP-09 | SP-04 | SP-04 | matched: SP-04 |',
+      '| EB-02 | SYN Round duct 250 in K1 | SP-01, SP-02, SP-03, SP-07, SP-08 | SP-01 | SP-01 | matched: SP-01 |',
+      '| EB-03 | SYN Round duct 100 in K2 | SP-01, SP-02, SP-03, SP-07, SP-08 | SP-02, SP-03 | SP-02, SP-03 | ambiguous: SP-02, SP-03 |',
+    ])
   })
 })

@@ -139,11 +139,11 @@
     phase = 'gate1'
   }
 
-  /** Gate 1 approved: the tool splices the (possibly edited) rules into the E-BOM data; the E-BOM agent runs. */
+  /** Gate 1 approved: the tool splices the (possibly edited) rules into the element facts; the E-BOM agent runs. */
   async function toEbom() {
     phase = 'running'
     ebomInput = ebomUpload(data.text, rulesText.split('\n'), choice)
-    const ok = await runStep(1, p.steps[1].task, 'ebom-upload-with-rules.txt', ebomInput)
+    const ok = await runStep(1, p.steps[1].task, 'element-facts-with-rules.txt', ebomInput)
     if (!ok) {
       phase = 'stopped'
       return
@@ -242,7 +242,7 @@
   <section class="rounded-xl border border-gray-200 bg-white p-5" aria-labelledby="pipeline-inputs-heading">
     <h2 id="pipeline-inputs-heading" class="font-semibold text-gray-900">Inputs</h2>
     <fieldset class="mt-3" disabled={phase !== 'input'}>
-      <legend class="text-xs font-semibold text-gray-700">E-BOM data (blocks, catalogue and elements)</legend>
+      <legend class="text-xs font-semibold text-gray-700">Element facts (blocks, catalogue and elements)</legend>
       <label class="mt-2 flex items-center gap-2 text-sm text-gray-900">
         <input type="radio" name="pipeline-data" checked={useExample} onchange={() => (useExample = true)} />
         Example data (<span class="font-mono">{p.data.name}</span>)
@@ -251,7 +251,7 @@
         <input type="radio" name="pipeline-data" checked={!useExample} disabled={!ownFile} onchange={() => (useExample = false)} />
         My own file{ownFile ? ` (${ownFile.name})` : ''}
       </label>
-      <label for="pipeline-file" class="mt-2 block text-xs text-gray-700">Attach your own E-BOM input file (same format as the example)</label>
+      <label for="pipeline-file" class="mt-2 block text-xs text-gray-700">Attach your own element facts (same format as the example)</label>
       <input
         id="pipeline-file"
         type="file"
@@ -260,7 +260,7 @@
       />
       <details class="mt-2">
         <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the data ({data.name})</summary>
-        <ResultView text={data.text} mode="input" label="Pipeline E-BOM data" />
+        <ResultView text={data.text} mode="input" label="Pipeline element facts" />
       </details>
     </fieldset>
 
@@ -322,7 +322,7 @@
 
   {#if phase === 'gate1'}
     <section class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-800">
-      <h2 class="font-semibold text-gray-900">Tool: rules into the E-BOM data</h2>
+      <h2 class="font-semibold text-gray-900">Tool: rules into the element facts</h2>
       <label for="pipeline-rules-edit" class="mt-2 block text-xs font-semibold text-gray-700">
         Scope rules for the E-BOM ({choice === 'replace' ? 'they replace the data’s own rules' : ownRules.length ? 'added to the data’s own rules' : 'added to the data'}); edit if needed, one per line
       </label>
@@ -334,7 +334,7 @@
         oninput={(e) => (rulesText = e.currentTarget.value)}
       ></textarea>
       <p class="mt-1 text-xs text-gray-600">
-        {rulesText.trim() === '' ? 'No rules: the E-BOM agent runs on the data as it is.' : 'The tool puts these lines into the ## RULES section of the E-BOM data; a tool step before the next run works out which elements they exclude.'}
+        {rulesText.trim() === '' ? 'No rules: the E-BOM agent runs on the data as it is.' : 'The tool puts these lines into the ## RULES section of the element facts; a tool step before the next run works out which elements they exclude.'}
       </p>
       <button
         type="button"
@@ -346,10 +346,10 @@
     </section>
   {:else if ebomInput !== null}
     <section class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-800">
-      <h2 class="font-semibold text-gray-900">Tool: rules into the E-BOM data</h2>
+      <h2 class="font-semibold text-gray-900">Tool: rules into the element facts</h2>
       <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the E-BOM input the tool handed over</summary>
-        <ResultView text={ebomInput ?? ''} mode="input" label="E-BOM input handed over" />
+        <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the IFC EBOM Compiler input the tool handed over</summary>
+        <ResultView text={ebomInput ?? ''} mode="input" label="IFC EBOM Compiler input handed over" />
       </details>
     </section>
   {/if}

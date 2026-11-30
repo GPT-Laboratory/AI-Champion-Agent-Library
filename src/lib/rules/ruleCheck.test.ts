@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { LOOKUP_HEADING, checkRuleResult, dryRunSummary, exclusionWordingOf, hasExclusionWording, namedValues, namesValue, parseRuleData, parseRuleInput, parseRuleResult, prepareRuleUpload, ruleLines, runCli } from './ruleCheck'
 
 const DIR = join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter')
-const SAMPLE = readFileSync(join(DIR, 'sample-ebom-input.txt'), 'utf8')
+const SAMPLE = readFileSync(join(DIR, 'sample-element-facts.txt'), 'utf8')
 const KEY = readFileSync(join(DIR, 'example-result.md'), 'utf8')
 const TASK = (parseYaml(readFileSync(join(DIR, 'example.yaml'), 'utf8')) as { task: string }).task
 const problems = (result: string, input = SAMPLE, task = TASK) => checkRuleResult(input, result, task).problems
@@ -37,7 +37,7 @@ describe('parseRuleInput', () => {
   })
 
   it('no rules, no ELEMENTS or a ragged row are reported as unreadable (code 2)', () => {
-    expect(checkRuleResult(SAMPLE, KEY).out).toBe('error: no rules: type them in the task box, one per line, and attach the E-BOM data as the file')
+    expect(checkRuleResult(SAMPLE, KEY).out).toBe('error: no rules: type them in the task box, one per line, and attach the element facts as the file')
     expect(checkRuleResult(SAMPLE, KEY, SAMPLE).code).toBe(2) // the task is the data, so it cannot be the rules
     expect(checkRuleResult(SAMPLE, KEY, 'Rules:\n\n').out).toBe('error: no rules: the task box has no rule line')
     expect(checkRuleResult('just text', KEY, TASK).out).toBe('error: no "## ELEMENTS" section with a header in the attached data')

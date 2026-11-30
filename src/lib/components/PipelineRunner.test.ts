@@ -15,10 +15,10 @@ import { table } from '$lib/ebom/ebomCheck'
 vi.mock('$app/navigation', () => ({ replaceState: vi.fn(), goto: vi.fn() }))
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
-const RULE_DATA = read('data/tryitout-prompts/scope-rule-drafter/sample-ebom-input.txt')
+const RULE_DATA = read('data/tryitout-prompts/scope-rule-drafter/sample-element-facts.txt')
 const RULE_KEY = read('data/tryitout-prompts/scope-rule-drafter/example-result.md')
 const IFC_SAMPLE = read('data/tryitout-prompts/ifc-ebom-compiler/sample-ifc-elements.txt')
-const pipeline = (data = { name: 'sample-ebom-input.txt', text: RULE_DATA }) => ({
+const pipeline = (data = { name: 'sample-element-facts.txt', text: RULE_DATA }) => ({
   steps: [
     { slug: 'scope-rule-drafter', title: 'Scope Rule Drafter', task: 'Sprinkler piping is delivered by the sprinkler contractor.', runnable: true },
     { slug: 'ifc-ebom-compiler', title: 'IFC EBOM Compiler', task: 'Compile the attached upload', runnable: true },
@@ -95,7 +95,7 @@ describe('PipelineRunner', () => {
     await fireEvent.click(button(container, 'Approve and continue')!)
     await finishJob()
 
-    // Step 2 got the E-BOM data with the rules spliced in; gate 2 shows the lines the tool joined.
+    // Step 2 got the element facts with the rules spliced in; gate 2 shows the lines the tool joined.
     expect(submitted[1].agentId).toBe('ifc-ebom-compiler')
     expect(submitted[1].text).toContain('## RULES\ntext:1: system = SYN-SPRINKLER')
     expect(container.textContent).toContain('EB-03: SYN Round duct 100 in K2, 3 m (measured 2.275 m)')

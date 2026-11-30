@@ -187,7 +187,7 @@ export function parseRuleInput(text: string, task?: string): RuleInput {
   let sentences: Sentence[]
   if (ruleText) sentences = ruleLines(ruleText.join('\n'))
   else if (task !== undefined && task !== text) sentences = ruleLines(task)
-  else throw new ParseError('no rules: type them in the task box, one per line, and attach the E-BOM data as the file')
+  else throw new ParseError('no rules: type them in the task box, one per line, and attach the element facts as the file')
   if (sentences.length === 0) throw new ParseError('no rules: the task box has no rule line')
   const existingIds = (s.get('RULES') ?? []).map((l) => RULE.exec(l)?.[1] ?? l.split(':').slice(0, 2).join(':'))
   return { ...data, sentences, existingIds }
