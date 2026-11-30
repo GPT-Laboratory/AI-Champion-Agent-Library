@@ -79,7 +79,7 @@ describe('the four tool columns', () => {
     const uploads = [
       SAMPLE,
       SAMPLE.replace('## RULES\n', '## RULES\ntext:5: type_name = Round duct -> exclude (S-6: x)\ntext:3: type_name = Exhaust valve -> exclude (S-4: y)\n'),
-      readFileSync(join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter/sample-ebom-input.txt'), 'utf8'),
+      readFileSync(join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter/sample-element-facts.txt'), 'utf8'),
     ]
     for (const t of uploads) {
       const u = parseUpload(t)

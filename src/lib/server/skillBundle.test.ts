@@ -83,7 +83,7 @@ describe('the download', () => {
     const out = join(tmp, 'r')
     extract(files, out)
     const dir = join(out, 'scope-rule-drafter')
-    const prepared = execFileSync(process.execPath, ['scripts/rule-check.mjs', 'examples/sample-ebom-input.txt', '--prepare'], { cwd: dir, encoding: 'utf8' })
+    const prepared = execFileSync(process.execPath, ['scripts/rule-check.mjs', 'examples/sample-element-facts.txt', '--prepare'], { cwd: dir, encoding: 'utf8' })
     expect(prepared).toContain('\n## VALUES\n')
     const readme = strFromU8(files['scope-rule-drafter/README.md'])
     expect(readme).toContain('Sprinkler piping is delivered by the sprinkler contractor.') // the example notes as the task

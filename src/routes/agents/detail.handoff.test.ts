@@ -45,7 +45,7 @@ const data = (slug: string, task: string) => ({
 const storeHandOver = () =>
   sessionStorage.setItem(
     HANDOFF_KEY,
-    JSON.stringify({ from: 'scope-rule-drafter', to: 'ifc-ebom-compiler', fileName: 'ebom-upload-with-rules.txt', text: '## RULES\nr\n## ELEMENTS\nx', note: 'From the Scope Rule Drafter: 1 rule added.', at: Date.now() }),
+    JSON.stringify({ from: 'scope-rule-drafter', to: 'ifc-ebom-compiler', fileName: 'element-facts-with-rules.txt', text: '## RULES\nr\n## ELEMENTS\nx', note: 'From the Scope Rule Drafter: 1 rule added.', at: Date.now() }),
   )
 
 beforeEach(() => sessionStorage.clear())
@@ -63,7 +63,7 @@ describe('agent page: Try It Out panel per agent', () => {
     await rerender({ data: data('qto-normalization', 'Normalise the table') } as never)
     await tick()
     expect(container.textContent).not.toContain('From the Scope Rule Drafter')
-    expect(container.textContent).not.toContain('ebom-upload-with-rules.txt')
+    expect(container.textContent).not.toContain('element-facts-with-rules.txt')
     expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Normalise the table')
     expect(container.textContent).toContain('Attached: sample-qto-normalization.txt (example input)')
   })

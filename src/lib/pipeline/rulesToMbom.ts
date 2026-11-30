@@ -1,7 +1,7 @@
 // The tool steps of the pipeline "Plain-language rules -> E-BOM -> M-BOM" (data/pipelines/rules-to-mbom,
 // docs/pipelines.md). Client-safe, pure, no I/O. Each hand-over between two agents is one of these functions, so the
 // page and the tests run the same code and no model ever decides a hand-over:
-// - rules -> E-BOM upload: the Scope Rule Drafter's `## RULES` lines spliced into the E-BOM data (src/lib/rules/splice.ts);
+// - rules -> E-BOM upload: the Scope Rule Drafter's `## RULES` lines spliced into the element facts (src/lib/rules/splice.ts);
 // - E-BOM -> sourcing input: the IFC EBOM Compiler's class rows checked against the contract and joined into E-BOM
 //   lines by the ebom-join helper (src/lib/ebom/ebomJoin.ts), mapped to product class, size and material, and put in
 //   front of the catalog excerpt in the format product-sourcing-mbom reads.
@@ -9,12 +9,12 @@ import { EbomError, checkOutcomes, joinLines, parseUpload, type Line } from '../
 import { ParseError, parseResultTable } from '../ebom/ebomCheck'
 import { rulesBlockOf, spliceRules, type SpliceMode } from '../rules/splice'
 
-/** What to do with the rules the E-BOM data already has: add the new ones, replace them, or use only those. */
+/** What to do with the rules the element facts already have: add the new ones, replace them, or use only those. */
 export type RulesChoice = SpliceMode | 'mine'
 
 const heading = (l: string): string | null => (/^##\s/.test(l.trim()) ? l.trim().replace(/^##\s+/, '').trim().toUpperCase() : null)
 
-/** The rule lines the E-BOM data already has (its `## RULES` section), labels and blank lines left out. */
+/** The rule lines the element facts already have (their `## RULES` section), labels and blank lines left out. */
 export function existingRules(data: string): string[] {
   const out: string[] = []
   let inRules = false

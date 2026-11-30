@@ -10,7 +10,7 @@ import { rulesBlockOf, spliceRules } from '../src/lib/rules/splice'
 
 const dir = 'data/tryitout-prompts/scope-rule-drafter'
 const skill = readFileSync(`${dir}/SKILL.md`, 'utf8')
-const sample = readFileSync(`${dir}/sample-ebom-input.txt`, 'utf8')
+const sample = readFileSync(`${dir}/sample-element-facts.txt`, 'utf8')
 const example = parseYaml(readFileSync(`${dir}/example.yaml`, 'utf8')) as { task: string; file: string; task_label: string; file_label: string; hint: string }
 const task = example.task
 const key = readFileSync(`${dir}/example-result.md`, 'utf8')
@@ -79,13 +79,13 @@ describe('scope-rule-drafter alignment', () => {
     expect(runCli(sample, undefined, task).code).toBe(0)
   })
 
-  it('the example puts plain rules in the task box (no ids, no headings) and the E-BOM data, without rules, in the file', () => {
-    expect(example.file).toBe('sample-ebom-input.txt')
+  it('the example puts plain rules in the task box (no ids, no headings) and the element facts, without rules, in the file', () => {
+    expect(example.file).toBe('sample-element-facts.txt')
     for (const l of task.split('\n')) expect(l).toMatch(/^[A-Z][^:#]*\.$/)
     expect(sample).not.toMatch(/^## (RULE TEXT|RULES)\s*$/m)
     expect(example.task_label).toMatch(/one per line/)
-    expect(example.file_label).toMatch(/E-BOM input file the rules apply to/)
-    expect(example.hint).toMatch(/attached E-BOM file/)
+    expect(example.file_label).toMatch(/Element facts the rules apply to/)
+    expect(example.hint).toMatch(/attached element facts/)
   })
 
   it('entry names the helper, the hand-over, the stage and the draft flag; no agent number', () => {

@@ -12,9 +12,9 @@ the pipeline …").
 
 | # | What happens | Who |
 |---|---|---|
-| Inputs | E-BOM data (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). | you |
+| Inputs | Element facts (the Scope Rule Drafter's example data, or your own file in the same format) and scope notes typed one per line (prefilled with the rule agent's example notes). If the data already has scope rules: keep them and add the new ones (default), replace them, or use only them (step 1 is skipped). | you |
 | 1 | Scope Rule Drafter: notes to scope rules; the rule-check tool checks them and shows what each excludes. | model, tool |
-| Gate 1 | The rules, editable. "Approve and continue" puts them into `## RULES` of the E-BOM data (`ebomUpload`, the same splice as the one-click hand-over). | you, tool |
+| Gate 1 | The rules, editable. "Approve and continue" puts them into `## RULES` of the element facts (`ebomUpload`, the same splice as the one-click hand-over). | you, tool |
 | 2 | IFC EBOM Compiler on that data; its tool step works out the rules, block, catalogue match and quantity source per element (four columns) and its check compares every class row with the ebom-join helper; `ebom.xlsx` is offered. | model, tool |
 | Gate 2 | The ebom-join tool joins the class rows into E-BOM lines (block x designation, metres up to whole 3 m sticks) and maps each designation to product class, size and material (`designation-mapping.csv`). Rows that break the contract stop the pipeline here. | tool, you |
 | 3 | Product Sourcing E-BOM to M-BOM on those lines and the catalog excerpt (`catalog-excerpt.csv`); its tool step does the matching and shows it as stages (same class, then size, then material): matched, ambiguous or no-match per line, an M-BOM draft and open items; the sourcing-match tool checks every cell. | model, tool |

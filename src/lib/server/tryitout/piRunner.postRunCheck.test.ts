@@ -128,7 +128,7 @@ describe('post-run check, container path', () => {
   it('scope-rule-drafter: the tool step reads the notes from the task and writes the note lookup into the upload', async () => {
     const dir = 'data/tryitout-prompts/scope-rule-drafter'
     const notes = 'Exhaust valves in the basement storage rooms are supplied by the owner.\nKitchen hood ducts are delivered by the kitchen supplier.'
-    const r = await run('scope-rule-drafter', readFileSync(`${dir}/sample-ebom-input.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'), notes)
+    const r = await run('scope-rule-drafter', readFileSync(`${dir}/sample-element-facts.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'), notes)
     expect(r.staged!.task).toBe(notes)
     expect(r.staged!.upload).toContain('\n## NOTE LOOKUP\n')
     expect(r.staged!.upload).toContain('S-1: wording: supplied by | named: type_name = Exhaust valve; loc_block = K2 | note: Exhaust valves')

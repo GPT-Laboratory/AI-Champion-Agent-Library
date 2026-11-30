@@ -108,7 +108,7 @@ export interface PipelinePage {
   title: string
   summary: string
   steps: PipelineStep[]
-  /** The first step's example file: the E-BOM data the notes apply to. */
+  /** The first step's example file: the element facts the notes apply to. */
   data: { name: string; text: string }
   mapping: string
   catalog: string
@@ -126,7 +126,7 @@ export async function loadPipelinePage(slug: string, dir: string = PIPELINES_DIR
   const bySlug = new Map(rows.map((r) => [r.slug, r]))
   const examples = await Promise.all(def.steps.map((s) => loadTryItOutExample(s)))
   const first = examples[0]
-  if (!first?.file) throw new Error(`pipelines/${slug}: the first step (${def.steps[0]}) needs an example file (the E-BOM data)`)
+  if (!first?.file) throw new Error(`pipelines/${slug}: the first step (${def.steps[0]}) needs an example file (the element facts)`)
   return {
     slug,
     title: def.title,
