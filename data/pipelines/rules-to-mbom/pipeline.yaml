@@ -1,6 +1,6 @@
 # Pipeline "Plain-language rules -> E-BOM -> M-BOM" (docs/pipelines.md). Read by src/lib/server/pipelines.ts and run on
 # the page /pipelines/rules-to-mbom: each step is an ordinary Try It Out job of the named agent, and the hand-overs
-# between them are deterministic tools (src/lib/pipeline/rulesToMbom.ts). The notes, the element facts and each agent's
+# between them are deterministic tools (src/lib/pipeline/handovers.ts). The notes, the element facts and each agent's
 # task are the agents' own Try It Out examples (data/tryitout-prompts/<slug>/example.yaml); this folder only adds what
 # the last hand-over needs: the designation mapping and the product catalog excerpt.
 title: Plain-language rules to E-BOM to M-BOM
@@ -9,9 +9,20 @@ summary: >-
   Scope Rule Drafter turns the notes into scope rules, the IFC EBOM Compiler drafts the E-BOM with those rules, and
   Product Sourcing drafts the M-BOM from the E-BOM lines. A tool checks every step, tools do the hand-overs, and you
   approve each hand-over.
+task_hint: Notes that exclude elements become scope rules for the E-BOM; you can edit the rules before they are used.
+# Agents in order, with a hand-over (src/lib/pipeline/handovers.ts) between each pair (docs/adding-a-pipeline.md).
 steps:
-  - scope-rule-drafter
-  - ifc-ebom-compiler
-  - product-sourcing-mbom
-mapping: designation-mapping.csv
-catalog: catalog-excerpt.csv
+  - agent: scope-rule-drafter
+    label: "model: notes to scope rules"
+  - handover: rules-into-facts
+  - agent: ifc-ebom-compiler
+    label: "model: E-BOM class step and fact repairs, checked by the ebom-join tool"
+  - handover: ebom-lines-for-sourcing
+  - agent: product-sourcing-mbom
+    label: "model: E-BOM lines to M-BOM draft"
+# Data files the hand-overs read, viewable with the pipeline's inputs.
+files:
+  - name: designation-mapping.csv
+    label: "the designation mapping (designation to product class, size and material)"
+  - name: catalog-excerpt.csv
+    label: "the catalog excerpt step 3 matches against"

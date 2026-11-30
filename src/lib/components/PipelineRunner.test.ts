@@ -20,13 +20,16 @@ const RULE_KEY = read('data/tryitout-prompts/scope-rule-drafter/example-result.m
 const IFC_SAMPLE = read('data/tryitout-prompts/ifc-ebom-compiler/sample-ifc-elements.txt')
 const pipeline = (data = { name: 'sample-element-facts.txt', text: RULE_DATA }) => ({
   steps: [
-    { slug: 'scope-rule-drafter', title: 'Scope Rule Drafter', task: 'Sprinkler piping is delivered by the sprinkler contractor.', runnable: true },
-    { slug: 'ifc-ebom-compiler', title: 'IFC EBOM Compiler', task: 'Compile the attached upload', runnable: true },
-    { slug: 'product-sourcing-mbom', title: 'Product Sourcing MBOM', task: 'Match each E-BOM line', runnable: true },
+    { slug: 'scope-rule-drafter', title: 'Scope Rule Drafter', label: 'model: notes to scope rules', task: 'Sprinkler piping is delivered by the sprinkler contractor.', runnable: true },
+    { slug: 'ifc-ebom-compiler', title: 'IFC EBOM Compiler', label: 'model: E-BOM', task: 'Compile the attached upload', runnable: true },
+    { slug: 'product-sourcing-mbom', title: 'Product Sourcing MBOM', label: 'model: M-BOM', task: 'Match each E-BOM line', runnable: true },
   ],
+  handovers: ['rules-into-facts', 'ebom-lines-for-sourcing'],
   data,
-  mapping: read('data/pipelines/rules-to-mbom/designation-mapping.csv'),
-  catalog: read('data/pipelines/rules-to-mbom/catalog-excerpt.csv'),
+  files: [
+    { name: 'designation-mapping.csv', label: 'the designation mapping', text: read('data/pipelines/rules-to-mbom/designation-mapping.csv') },
+    { name: 'catalog-excerpt.csv', label: 'the catalog excerpt step 3 matches against', text: read('data/pipelines/rules-to-mbom/catalog-excerpt.csv') },
+  ],
 })
 
 /** The E-BOM agent's answer for an upload: the tool's own class rows, so the contract holds. */
@@ -119,12 +122,12 @@ describe('PipelineRunner', () => {
     ebomAnswer = (upload) =>
       ebomResult(upload).replace('| E-05 | IfcDuctSegment | exclude | K2 | - | - | - | text:2 |', '| E-05 | IfcDuctSegment | bill | K2 | SYN Round duct 250 | m | 4.00 | stated |')
     const { container } = render(PipelineRunner, { props: { pipeline: pipeline() } })
-    expect(container.textContent).toContain('View the product data step 3 matches against (designation mapping and catalog excerpt,')
+    expect(container.textContent).toContain('View the catalog excerpt step 3 matches against')
     await fireEvent.click(button(container, 'Run the pipeline')!)
     await finishJob()
     await fireEvent.click(button(container, 'Approve and continue')!)
     await finishJob()
-    expect(container.querySelector('[data-testid="gate2-differing"]')?.textContent).toContain('differ from the tool’s on 1 element (E-05)')
+    expect(container.querySelector('[data-testid="pipeline-rows-label"]')?.textContent).toContain('differ from the tool’s on 1 element (E-05)')
     expect(container.textContent).not.toContain('SYN Round duct 250 in K2')
     expect(container.textContent).toContain('View the Product Sourcing input: these lines and the catalog excerpt they are matched against')
     await fireEvent.click(Array.from(container.querySelectorAll('input[name="pipeline-rows"]'))[1])
@@ -155,7 +158,7 @@ describe('PipelineRunner', () => {
       'E-009: system = SYN-SPRINKLER (misspelt system)',
       'E-043: loc_block = K6 (a guess)',
     ])
-    expect(container.querySelector('[data-testid="gate2-refused"]')?.textContent).toContain('E-043: loc_block = K6 (a guess): "K6" is not a loc_block the data uses')
+    expect(container.querySelector('[data-testid="pipeline-repairs-warnings"]')?.textContent).toContain('E-043: loc_block = K6 (a guess): "K6" is not a loc_block the data uses')
     const lines = container.querySelector('#pipeline-lines') as HTMLTextAreaElement
     expect(lines.value).toContain('SYN Round duct 100 in K2,SYN-EC201,100,galvanized steel,6,m')
     expect(lines.value).not.toContain('5190')
@@ -195,12 +198,12 @@ describe('PipelineRunner', () => {
     await finishJob()
     expect(submitted.map((s) => s.agentId)).toEqual(['ifc-ebom-compiler'])
     expect(submitted[0].text).toBe(IFC_SAMPLE)
-    expect(container.querySelector('[data-testid="step-0-status"]')?.textContent).toBe('Skipped: the data’s own rules are used')
+    expect(container.querySelector('[data-testid="step-0-status"]')?.textContent).toBe('Skipped')
   })
 
   it('a failed step stops the pipeline; Start over returns to the inputs', async () => {
     const { container } = render(PipelineRunner, { props: { pipeline: pipeline() } })
-    await fireEvent.input(container.querySelector('#pipeline-notes')!, { target: { value: 'please fail now' } })
+    await fireEvent.input(container.querySelector('#pipeline-task')!, { target: { value: 'please fail now' } })
     await fireEvent.click(button(container, 'Run the pipeline')!)
     await finishJob()
     expect(container.querySelector('[data-testid="step-0-status"]')?.textContent).toBe('Failed')
@@ -208,6 +211,31 @@ describe('PipelineRunner', () => {
     expect(button(container, 'Approve and continue')).toBeUndefined()
     await fireEvent.click(button(container, 'Start over')!)
     expect((button(container, 'Run the pipeline') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('any two agents with the generic result-as-input hand-over: the result, edited, is the next input', async () => {
+    const two = {
+      steps: [
+        { slug: 'clash-prioritization', title: 'Clash Prioritization', label: 'model', task: 'Rank the clashes', taskLabel: 'What to rank', runnable: true },
+        { slug: 'rfi-generation-from-findings', title: 'RFI Generation', label: 'model', task: 'Draft RFIs', runnable: true },
+      ],
+      handovers: ['result-as-input'],
+      data: { name: 'clashes.txt', text: '## CLASHES\nid,a,b\nC-1,x,y\n' },
+      files: [],
+    }
+    const { container } = render(PipelineRunner, { props: { pipeline: two } })
+    expect(container.textContent).toContain('What to rank')
+    await fireEvent.click(button(container, 'Run the pipeline')!)
+    await finishJob()
+    expect(submitted).toEqual([{ agentId: 'clash-prioritization', text: two.data.text }])
+    const handed = container.querySelector('#pipeline-result-text') as HTMLTextAreaElement
+    expect(handed.value).toBe('## M-BOM draft\nok') // the fake agent's result
+    await fireEvent.input(handed, { target: { value: '## Ranked clashes\nC-1 first' } })
+    await fireEvent.click(button(container, 'Approve and continue')!)
+    await finishJob()
+    expect(submitted[1]).toEqual({ agentId: 'rfi-generation-from-findings', text: '## Ranked clashes\nC-1 first\n' })
+    expect(container.textContent).toContain('View the RFI Generation input the tool handed over')
+    expect(container.textContent).toContain('The pipeline is done.')
   })
 
   it('cannot run when a step is not runnable here', () => {
