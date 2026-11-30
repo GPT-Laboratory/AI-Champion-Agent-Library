@@ -18,7 +18,7 @@ import { runCli as bmsCli } from '$lib/bms/resultCheck'
 import { runCli as carbonCli } from '$lib/carbon/resultCheck'
 import { runCli as qtoCli } from '$lib/qto/resultCheck'
 import { checkRuleResult, dryRunSummary, runCli as ruleCli } from '$lib/rules/ruleCheck'
-import { checkSourcingResult, sourcingSummary, runCli as sourcingCli } from '$lib/sourcing/mbomCheck'
+import { checkSourcingResult, sourcingMismatchReport, sourcingSummary, runCli as sourcingCli } from '$lib/sourcing/mbomCheck'
 import { parseDocument } from '$lib/resultMarkdown'
 import { cellValue, xlsxBytes, type Sheet } from '$lib/xlsx'
 import type { CheckStatus, JobCheck } from '$lib/tryItOutCheck'
@@ -243,6 +243,8 @@ export interface HelperCheckSpec {
   runCli: HelperCli
   /** Summary when everything matches (default: "the <section> table matches the <helper> helper on every cell"). */
   matchSummary?: (input: string, result: string, task: string) => string
+  /** The mismatches as Markdown for the report (e.g. a table, tool value ✓ and agent value ✗), in place of the list. */
+  mismatchReport?: (input: string, result: string, task: string) => string | null
 }
 
 const MISMATCH_HEAD = /^MISMATCHES \((\d+)\)$/
@@ -287,7 +289,8 @@ export function helperCheck(spec: HelperCheckSpec): PostRunCheck {
       r.code === 0
         ? `helper check: ${spec.matchSummary ? spec.matchSummary(input, resultText, task) : `the ${spec.section} table matches the ${spec.helper} helper on every cell`}`
         : `helper check: ${plural(diffs.length, 'mismatch', 'mismatches')} with the ${spec.helper} helper (details in ${file})`
-    const listed = diffs.length ? `## Mismatches\n${diffs.map((d) => `- ${d}`).join('\n')}\n\n` : ''
+    const custom = diffs.length && spec.mismatchReport ? spec.mismatchReport(input, resultText, task) : null
+    const listed = custom ? `${custom}\n\n` : diffs.length ? `## Mismatches\n${diffs.map((d) => `- ${d}`).join('\n')}\n\n` : ''
     return {
       file,
       text: `${head(`Result checked: ${resultFile}.`)}\n${summary.replace(/^helper check: /, 'Result: ')}\n\n${listed}## Helper output\n${fenced}\n`,
@@ -321,6 +324,7 @@ export const HELPER_CHECKS: ReadonlyArray<[string, HelperCheckSpec]> = [
       section: 'Per-line rows',
       runCli: (input, result) => sourcingCli(input, result),
       matchSummary: (input, result) => sourcingSummary(checkSourcingResult(input, result).results),
+      mismatchReport: (input, result) => sourcingMismatchReport(checkSourcingResult(input, result)),
     },
   ],
 ]

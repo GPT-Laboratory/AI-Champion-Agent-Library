@@ -274,6 +274,57 @@ export interface SourcingCheck {
   out: string
   problems: string[]
   results: LineResult[]
+  /** The problems that concern one E-BOM line, as table rows: what the tool says and what the agent wrote. */
+  issues?: Issue[]
+  /** The problems that concern no single line (a missing section, an unreadable table, the order). */
+  general?: string[]
+}
+
+/** One mismatch of one line: where, the tool's value (correct) and the agent's. */
+export interface Issue {
+  line: string
+  where: string
+  tool: string
+  agent: string
+}
+
+/** Why the tool sends a line to review, in words. */
+export function reviewWhy(r: LineResult): string {
+  if (r.status === 'ambiguous') return `it is ambiguous: ${r.hits.length} catalog rows fit (${r.hits.map((h) => h.product_id).join(', ')}) and the engineer chooses`
+  if (r.status === 'no-match')
+    return r.sameClass.length
+      ? `no catalog row matches (near miss ${r.sameClass.map((h) => h.product_id).join(', ')})`
+      : `the catalog has no row of class ${r.line.req_class}`
+  const why: string[] = []
+  if (r.unitSame === false) why.push(`its unit ${r.line.unit} differs from the sales unit ${r.hits[0].sales_unit} of ${r.hits[0].product_id}`)
+  const open = [r.line.req_dn === '' ? 'size' : '', r.line.req_material === '' ? 'material' : ''].filter(Boolean)
+  if (open.length) why.push(`it gives no ${open.join(' and no ')} (underspecified)`)
+  if (r.hits.some((h) => h.in_stock === 'N')) why.push(`${r.hits[0].product_id} is not in stock`)
+  return `it is matched to ${r.hits[0].product_id}, but ${why.join(', and ')}`
+}
+
+/** The report's mismatch part: the table of line mismatches, then the findings that concern no single line. */
+export function sourcingMismatchReport(check: SourcingCheck): string | null {
+  const t = issueTable(check)
+  const general = check.general ?? []
+  if (!t && general.length === 0) return null
+  const out = ['## Mismatches by line']
+  if (t) out.push("One row per mismatch. ✓ is the tool's value (correct), ✗ what the agent wrote.", '', t)
+  else out.push('none')
+  if (general.length) out.push('', '## Other findings', ...general.map((g) => `- ${g}`))
+  return out.join('\n')
+}
+
+const statusWords = (r: LineResult) =>
+  r.status === 'matched' ? `matched to ${r.hits[0].product_id}` : r.status === 'ambiguous' ? `ambiguous (${r.hits.map((h) => h.product_id).join(', ')})` : 'no-match'
+
+/** The issues as a markdown table, one row per mismatch in line order, the cell `✓ tool ✗ agent`; null when none. */
+export function issueTable(check: SourcingCheck): string | null {
+  const issues = check.issues ?? []
+  if (issues.length === 0) return null
+  const order = new Map(check.results.map((r, i) => [r.line.line_id, i]))
+  const rows = [...issues].sort((a, b) => (order.get(a.line) ?? 1e9) - (order.get(b.line) ?? 1e9))
+  return table(['line_id', 'where', 'tool ✓ / agent ✗'], rows.map((x) => [x.line, x.where, `✓ ${x.tool || '(empty)'} ✗ ${x.agent || '(empty)'}`]))
 }
 
 export function checkSourcingResult(inputText: string, resultText?: string): SourcingCheck {
@@ -288,16 +339,43 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   if (resultText === undefined) return { code: 0, out: referenceResult(input), problems: [], results }
 
   const problems: string[] = []
+  const issues: Issue[] = []
+  const general: string[] = []
+  const add = (sentence: string, issue?: Issue) => {
+    problems.push(sentence)
+    if (issue) issues.push(issue)
+    else general.push(sentence)
+  }
+  const byId = new Map(results.map((r) => [r.line.line_id, r]))
+  /**
+   * The lines a section lists against the lines it should list: each missing, extra or repeated line is a finding of
+   * its own, with the reason from `missing` / `extra`; the order is a finding only when the lines are otherwise right.
+   */
+  const compareIds = (where: string, got: string[], want: string[], missing: (id: string) => [string, Issue], extra: (id: string) => [string, Issue]) => {
+    let wrong = false
+    for (const id of new Set(got)) {
+      const n = got.filter((g) => g === id).length
+      if (n > 1) {
+        wrong = true
+        add(`${id} appears ${n} times in ${where}`, { line: id, where, tool: 'once', agent: `${n} times` })
+      }
+    }
+    for (const id of want) if (!got.includes(id)) ((wrong = true), add(...missing(id)))
+    for (const id of new Set(got)) if (!want.includes(id)) ((wrong = true), add(...extra(id)))
+    if (!wrong && got.join(',') !== want.join(',')) add(`${where}: the lines are not in E-BOM order (expected ${want.join(', ')})`)
+  }
+  const notALine = (where: string) => (id: string): [string, Issue] => [`${id} in ${where} is not an E-BOM line`, { line: id, where, tool: 'no row: not an E-BOM line', agent: 'a row' }]
+  const noRow = (where: string) => (id: string): [string, Issue] => [`${id} has no row in ${where}`, { line: id, where, tool: 'a row', agent: 'no row' }]
   // A missing or unreadable section is a finding of its own; the other sections are still checked.
   const tableOf = (name: string, cols: readonly string[], noneOk: boolean): Row[] | null => {
     const lines = section(resultText, name)
-    if (!lines) return void problems.push(`no \`## ${name}\` section`), null
+    if (!lines) return void add(`no \`## ${name}\` section`), null
     if (noneOk && lines.length >= 1 && /^none\b/i.test(lines[0]) && !lines.some((l) => l.includes('|'))) return []
     try {
       return readTable(lines, cols, name)
     } catch (e) {
       if (!(e instanceof ParseError)) throw e
-      problems.push(`${name}: ${e.message}${e.message.startsWith('no table') ? ` (write a markdown table with the header | ${cols.join(' | ')} |${noneOk ? ', or none' : ''})` : ''}`)
+      add(`${name}: ${e.message}${e.message.startsWith('no table') ? ` (write a markdown table with the header | ${cols.join(' | ')} |${noneOk ? ', or none' : ''})` : ''}`)
       return null
     }
   }
@@ -310,7 +388,7 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   if (stages) {
     const sGot = stages.map((r) => r.line_id)
     const sWant = results.map((r) => r.line.line_id)
-    if (sGot.join(',') !== sWant.join(',')) problems.push(`${STAGES_HEADING} rows are ${sGot.join(', ') || 'none'}; expected one per E-BOM line in order: ${sWant.join(', ')}`)
+    compareIds(STAGES_HEADING, sGot, sWant, noRow(STAGES_HEADING), notALine(STAGES_HEADING))
     for (const r of results) {
       const row = stages.find((x) => x.line_id === r.line.line_id)
       if (!row) continue
@@ -318,7 +396,8 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
       for (const [i, col] of STAGE_COLS.entries()) {
         if (col === 'line_id' || col === 'description') continue
         const norm = (v: string) => (col === 'status' ? `${v.split(':')[0].trim()} ${idList(v.split(':')[1] ?? '')}` : idList(v.replace(/\([^)]*\)/g, '')))
-        if (norm(row[col] ?? '') !== norm(want[i])) problems.push(`${r.line.line_id} (${STAGES_HEADING}): ${col} is "${row[col] ?? ''}", helper says "${want[i]}"`)
+        if (norm(row[col] ?? '') !== norm(want[i]))
+          add(`${r.line.line_id} (${STAGES_HEADING}): ${col} is "${row[col] ?? ''}", helper says "${want[i]}"`, { line: r.line.line_id, where: `${STAGES_HEADING}: ${col}`, tool: want[i], agent: row[col] ?? '' })
       }
     }
   }
@@ -326,7 +405,7 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   // Per-line rows: one per E-BOM line, in order; the copied cells and every derived cell (the note is free text).
   const want = results.map((r) => r.line.line_id)
   const got = (perLine ?? []).map((r) => r.line_id)
-  if (perLine && got.join(',') !== want.join(',')) problems.push(`Per-line rows are ${got.join(', ') || 'none'}; expected one per E-BOM line in order: ${want.join(', ')}`)
+  if (perLine) compareIds('Per-line rows', got, want, noRow('Per-line rows'), notALine('Per-line rows'))
   for (const r of results) {
     const row = perLine?.find((x) => x.line_id === r.line.line_id)
     if (!row) continue
@@ -343,7 +422,13 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
     }
     for (const [col, v] of Object.entries(expect)) {
       const cell = col === 'candidates' || col === 'near_miss' ? idList(row[col] ?? '') : (row[col] ?? '')
-      if (col === 'qty' ? !sameCell(cell, v) : cell !== v) problems.push(`${id}: ${col} is "${row[col] ?? ''}", helper says "${v || '-'}"`)
+      if (col === 'qty' ? !sameCell(cell, v) : cell !== v)
+        add(`${id}: ${col} is "${row[col] ?? ''}", helper says "${v || '-'}"${col === 'review' && r.review ? ` (${reviewWhy(r)})` : ''}`, {
+          line: id,
+          where: `Per-line rows: ${col}`,
+          tool: `${v || '-'}${col === 'review' && r.review ? `: ${reviewWhy(r)}` : ''}`,
+          agent: row[col] ?? '',
+        })
     }
   }
 
@@ -351,23 +436,49 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   const matched = results.filter((r) => r.status === 'matched')
   const mGot = (mbom ?? []).map((r) => r.line_id)
   const mWant = matched.map((r) => r.line.line_id)
-  if (mbom && mGot.join(',') !== mWant.join(',')) problems.push(`M-BOM draft rows are ${mGot.join(', ') || 'none'}; expected the matched lines: ${mWant.join(', ') || 'none'}`)
+  if (mbom)
+    compareIds(
+      'the M-BOM draft',
+      mGot,
+      mWant,
+      (id) => [`${id} is missing from the M-BOM draft: it is ${statusWords(byId.get(id)!)}`, { line: id, where: 'M-BOM draft', tool: `a row: ${statusWords(byId.get(id)!)}`, agent: 'no row' }],
+      (id) => {
+        const r = byId.get(id)
+        if (!r) return notALine('the M-BOM draft')(id)
+        const why = `it is ${statusWords(r)}; only matched lines are drafted, the engineer decides the others`
+        return [`${id} should not be in the M-BOM draft: ${why}`, { line: id, where: 'M-BOM draft', tool: `no row: ${statusWords(r)}`, agent: 'a row' }]
+      },
+    )
   for (const r of matched) {
     const row = (mbom ?? []).find((x) => x.line_id === r.line.line_id)
     if (!row) continue
     const expect = { product_id: r.hits[0].product_id, supplier: r.hits[0].supplier, qty: r.line.qty, unit: r.line.unit, sales_unit: r.hits[0].sales_unit }
-    for (const [col, v] of Object.entries(expect)) if (col === 'qty' ? !sameCell(row[col] ?? '', v) : (row[col] ?? '') !== v) problems.push(`${r.line.line_id} (M-BOM): ${col} is "${row[col] ?? ''}", helper says "${v}"`)
+    for (const [col, v] of Object.entries(expect))
+      if (col === 'qty' ? !sameCell(row[col] ?? '', v) : (row[col] ?? '') !== v)
+        add(`${r.line.line_id} (M-BOM): ${col} is "${row[col] ?? ''}", helper says "${v}"`, { line: r.line.line_id, where: `M-BOM draft: ${col}`, tool: v, agent: row[col] ?? '' })
   }
 
   // Open items: one line per review=YES row, in order (the reason is free text).
   const open = section(resultText, OPEN_HEADING)
   const oGot = (open ?? []).filter((l) => l.toLowerCase() !== 'none' && !l.startsWith('Draft for')).map((l) => l.replace(/^[-*]\s*/, '').split(/[,\s]/)[0])
   const oWant = results.filter((r) => r.review).map((r) => r.line.line_id)
-  if (open === null) problems.push(`no \`## ${OPEN_HEADING}\` section`)
-  else if (oGot.join(',') !== oWant.join(',')) problems.push(`open items are ${oGot.join(', ') || 'none'}; expected every review=YES line: ${oWant.join(', ') || 'none'}`)
+  if (open === null) add(`no \`## ${OPEN_HEADING}\` section`)
+  else
+    compareIds(
+      'the open items',
+      oGot,
+      oWant,
+      (id) => [`${id} is missing from the open items: it needs review because ${reviewWhy(byId.get(id)!)}`, { line: id, where: 'Open items', tool: `listed: ${reviewWhy(byId.get(id)!)}`, agent: 'not listed' }],
+      (id) => {
+        const r = byId.get(id)
+        if (!r) return notALine('the open items')(id)
+        const why = `it is ${statusWords(r)} with the same unit, a size and a material, so it needs no review`
+        return [`${id} should not be in the open items: ${why}`, { line: id, where: 'Open items', tool: `not listed: ${why}`, agent: 'listed' }]
+      },
+    )
 
   const out = problems.length ? `MISMATCHES (${problems.length})\n${problems.join('\n')}` : 'result tables match the helper on every checked cell'
-  return { code: problems.length ? 1 : 0, out, problems, results }
+  return { code: problems.length ? 1 : 0, out, problems, results, issues, general }
 }
 
 /** One line for the badge, with the counts a tool may make (the agent never counts). */

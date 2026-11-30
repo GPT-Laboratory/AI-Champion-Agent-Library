@@ -106,8 +106,8 @@
                       {@const v = mode === 'result' ? verdictCell(cell) : null}
                       {@const tone = toned[ci] && !v ? cellTone(cell) : null}
                       <td class="border-b border-gray-100 px-2 py-1 align-top">
-                        {#if v}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE.good}`}><span class="sr-only">{'tool: '}</span>{v.want}</span>
-                          <span class={`mt-0.5 inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE.bad}`}><span class="sr-only">{'agent: '}</span>{v.got}</span>{:else if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
+                        {#if v}<span class={`inline-block ${v.want.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.good}`}><span class="sr-only">{'tool: '}</span>{v.want}</span>
+                          <span class={`mt-0.5 inline-block ${v.got.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.bad}`}><span class="sr-only">{'agent: '}</span>{v.got}</span>{:else if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
                       </td>
                     {/each}
                   </tr>

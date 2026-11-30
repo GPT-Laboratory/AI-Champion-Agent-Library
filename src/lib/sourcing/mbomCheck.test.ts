@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MBOM_COLS, PER_LINE_COLS, STAGE_COLS, STAGES_TEXT, TOOL_DECISIONS, TOOL_STAGES, checkSourcingResult, matchLines, parseSourcingInput, prepareSourcingUpload, referenceResult, runCli, sourcingSummary } from './mbomCheck'
+import { MBOM_COLS, PER_LINE_COLS, STAGE_COLS, STAGES_TEXT, TOOL_DECISIONS, TOOL_STAGES, checkSourcingResult, issueTable, matchLines, parseSourcingInput, prepareSourcingUpload, referenceResult, runCli, sourcingSummary } from './mbomCheck'
 import { sourcingInput } from '$lib/pipeline/rulesToMbom'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
@@ -45,14 +45,43 @@ describe('checking a result', () => {
       expect.arrayContaining(['BL-02: candidates is "CP-02", helper says "CP-02,CP-03"', 'BL-02: status is "matched", helper says "ambiguous"']),
     )
     expect(problems(KEY.replace('| BL-05 | CP-04 | SynSupplier B | 100 | pcs | pack10 |\n', ''))).toEqual([
-      'M-BOM draft rows are BL-01, BL-06; expected the matched lines: BL-01, BL-05, BL-06',
+      'BL-05 is missing from the M-BOM draft: it is matched to CP-04',
     ])
     expect(problems(KEY.replace('BL-04, no-match, no catalog row of this class\n', ''))).toEqual([
-      'open items are BL-02, BL-03, BL-05, BL-06; expected every review=YES line: BL-02, BL-03, BL-04, BL-05, BL-06',
+      'BL-04 is missing from the open items: it needs review because the catalog has no row of class SYN-EC109',
     ])
     expect(problems(KEY.replace('| BL-01 | CP-01 | SynSupplier A | 120 | m | m |', '| BL-01 | CP-01 | SynSupplier B | 120 | m | m |'))).toEqual([
       'BL-01 (M-BOM): supplier is "SynSupplier B", helper says "SynSupplier A"',
     ])
+  })
+
+  it('each wrong line of a list is named with the reason; the order only when the lines are right', () => {
+    // The live-run case: a matched line sold in other units left out of the open items.
+    expect(problems(KEY.replace('BL-05, matched, unit E-BOM pcs vs sales_unit pack10\n', ''))).toEqual([
+      'BL-05 is missing from the open items: it needs review because it is matched to CP-04, but its unit pcs differs from the sales unit pack10 of CP-04',
+    ])
+    expect(problems(KEY.replace('BL-06, matched, underspecified\n', 'BL-06, matched, underspecified\nBL-01, matched, -\n'))).toEqual([
+      'BL-01 should not be in the open items: it is matched to CP-01 with the same unit, a size and a material, so it needs no review',
+    ])
+    expect(problems(KEY.replace('| BL-01 | CP-01 | SynSupplier A | 120 | m | m |', '| BL-01 | CP-01 | SynSupplier A | 120 | m | m |\n| BL-02 | CP-02 | SynSupplier A | 20 | pcs | pcs |'))).toEqual([
+      'BL-02 should not be in the M-BOM draft: it is ambiguous (CP-02, CP-03); only matched lines are drafted, the engineer decides the others',
+    ])
+    const swapped = KEY.replace('BL-02, ambiguous, candidates CP-02,CP-03\nBL-03, no-match, near miss CP-05\n', 'BL-03, no-match, near miss CP-05\nBL-02, ambiguous, candidates CP-02,CP-03\n')
+    expect(problems(swapped)).toEqual(['the open items: the lines are not in E-BOM order (expected BL-02, BL-03, BL-04, BL-05, BL-06)'])
+    expect(problems(KEY.replace('| BL-06 | Circulation pump | 2 | pcs | CP-06 | matched | Y | - | YES |', '| BL-06 | Circulation pump | 2 | pcs | CP-06 | matched | Y | - | NO |'))).toEqual([
+      'BL-06: review is "NO", helper says "YES" (it is matched to CP-06, but it gives no size (underspecified))',
+    ])
+  })
+
+  it('the issues as a table: one row per mismatch, the tool value and the agent value', () => {
+    const r = checkSourcingResult(SAMPLE, KEY.replace('BL-05, matched, unit E-BOM pcs vs sales_unit pack10\n', '').replace('| BL-01 | CP-01 | SynSupplier A |', '| BL-01 | CP-01 | SynSupplier B |'))
+    expect(issueTable(r)!.split('\n')).toEqual([
+      '| line_id | where | tool ✓ / agent ✗ |',
+      '|---|---|---|',
+      '| BL-01 | M-BOM draft: supplier | ✓ SynSupplier A ✗ SynSupplier B |',
+      '| BL-05 | Open items | ✓ listed: it is matched to CP-04, but its unit pcs differs from the sales unit pack10 of CP-04 ✗ not listed |',
+    ])
+    expect(issueTable(checkSourcingResult(SAMPLE, KEY))).toBeNull()
   })
 
   it('id lists may be written with commas, spaces or "none"; the note and the reasons are free text', () => {
