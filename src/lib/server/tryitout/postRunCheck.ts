@@ -204,7 +204,7 @@ export interface HelperCheckSpec {
   matchSummary?: (input: string, result: string, task: string) => string
 }
 
-const MISMATCH_HEAD = /^MISMATCHES \(\d+\)$/
+const MISMATCH_HEAD = /^MISMATCHES \((\d+)\)$/
 
 /** A post-run check from a helper CLI's runCli (code 0 match, 1 mismatches listed after MISMATCHES (n), 2 bad input). */
 export function helperCheck(spec: HelperCheckSpec): PostRunCheck {
@@ -237,8 +237,10 @@ export function helperCheck(spec: HelperCheckSpec): PostRunCheck {
       }
     }
     const lines = r.out.split('\n')
+    // Exactly the n lines the header announces: a helper may print more (a dry run, a table) after them.
     const at = lines.findIndex((l) => MISMATCH_HEAD.test(l.trim()))
-    const diffs = r.code === 1 && at >= 0 ? lines.slice(at + 1).filter((l) => l.trim() !== '') : []
+    const n = at >= 0 ? Number(MISMATCH_HEAD.exec(lines[at].trim())![1]) : 0
+    const diffs = r.code === 1 && at >= 0 ? lines.slice(at + 1, at + 1 + n).filter((l) => l.trim() !== '') : []
     const summary =
       r.code === 0
         ? `helper check: ${spec.matchSummary ? spec.matchSummary(input, resultText, task) : `the ${spec.section} table matches the ${spec.helper} helper on every cell`}`

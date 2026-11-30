@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { describe, expect, it } from 'vitest'
-import { checkRuleResult, dryRunSummary, hasExclusionWording, namedValues, namesValue, parseRuleData, parseRuleInput, parseRuleResult, prepareRuleUpload, ruleLines, runCli } from './ruleCheck'
+import { LOOKUP_HEADING, checkRuleResult, dryRunSummary, exclusionWordingOf, hasExclusionWording, namedValues, namesValue, parseRuleData, parseRuleInput, parseRuleResult, prepareRuleUpload, ruleLines, runCli } from './ruleCheck'
 
 const DIR = join(process.cwd(), 'data/tryitout-prompts/scope-rule-drafter')
 const SAMPLE = readFileSync(join(DIR, 'sample-ebom-input.txt'), 'utf8')
@@ -165,9 +165,9 @@ describe('exclusion wording and naming (the skill\'s step 1 and naming rule, che
       `S-6: ${sentence('S-6')}`,
     ].join('\n')
     const p = checkRuleResult(SAMPLE, result, notes).problems
-    expect(p).toContain('S-3: the note does not name "SYN-SPRINKLER"; a rule\'s value must appear in its note')
-    expect(p).toContain('S-4: the note does not name "IfcAirTerminal"; a rule\'s value must appear in its note')
-    expect(p).toContain('S-5: made a rule, but the note has no exclusion wording (a requirement or remark is not-an-exclusion)')
+    expect(p).toContain('S-3: made the rule system = SYN-SPRINKLER, but the note names no value of the data -> expected not-a-rule (no-field-value, or not-about-elements)')
+    expect(p).toContain('S-4: made the rule ifc_class = IfcAirTerminal, but the note names 2 values (type_name = Exhaust valve; loc_block = K2) -> expected not-a-rule (more-than-one-condition)')
+    expect(p).toContain('S-5: made a rule, but the note has no exclusion wording -> expected not-a-rule (not-an-exclusion)')
     expect(p.filter((x) => /^S-[12]:/.test(x))).toEqual([])
   })
 
@@ -188,7 +188,7 @@ describe('exclusion wording and naming (the skill\'s step 1 and naming rule, che
     expect(dryRunSummary(r.dryRun)).toBe('1 rule, all valid: text:1 excludes E-10')
     const wrong = ['## RULES', 'none', '## Sentence mapping', '| sentence | outcome | rule | field | value | reason |', '|---|---|---|---|---|---|',
       '| S-1 | not-a-rule | - | - | - | not-an-exclusion |', '## Sentences not turned into a rule', `S-1: ${notes}`].join('\n')
-    expect(checkRuleResult(SAMPLE, wrong, notes).problems).toEqual(['S-1: the note has an exclusion wording, so it is not not-an-exclusion'])
+    expect(checkRuleResult(SAMPLE, wrong, notes).problems).toEqual(['S-1: reason not-an-exclusion, but the note has the exclusion wording "come from"'])
   })
 })
 
@@ -220,9 +220,92 @@ describe('the value list: look up, never guess, never broaden', () => {
     ].join('\n')
     const broad = 'Exclude all IfcDuctSegment items from Basement'
     expect(checkRuleResult(SAMPLE, one(broad, 'loc_block', 'K2'), broad).problems).toEqual([
-      'S-1: the note names more than one value (ifc_class = IfcDuctSegment, loc_block = K2); a rule on one of them excludes more than the note says',
+      'S-1: made the rule loc_block = K2, but the note names 2 values (ifc_class = IfcDuctSegment; loc_block = K2) -> expected not-a-rule (more-than-one-condition)',
     ])
     const basement = 'Everything in the basement is excluded.'
     expect(checkRuleResult(SAMPLE, one(basement, 'loc_block', 'K2'), basement).problems).toEqual([])
+  })
+})
+
+describe('the note lookup (tool step) and the live run of 30.11', () => {
+  // The result of a live run: S-4 (two conditions) and S-6 (a value the data does not have) were made rules.
+  const RUN = [
+    '## RULES',
+    'text:1: system = SYN-SPRINKLER -> exclude (S-1: Sprinkler piping is delivered by the sprinkler contractor.)',
+    'text:2: type_name = Temporary duct -> exclude (S-2: Temporary ducts for site ventilation are not part of this contract.)',
+    'text:3: type_name = Exhaust valve -> exclude (S-4: Exhaust valves in the basement storage rooms are supplied by the owner.)',
+    'text:4: type_name = Round duct -> exclude (S-6: Kitchen hood ducts are delivered by the kitchen supplier.)',
+    '',
+    '## Sentence mapping',
+    '| sentence | outcome | rule | field | value | reason |',
+    '|---|---|---|---|---|---|',
+    '| S-1 | rule | text:1 | system | SYN-SPRINKLER | - |',
+    '| S-2 | rule | text:2 | type_name | Temporary duct | - |',
+    '| S-3 | not-a-rule | - | - | - | not-about-elements |',
+    '| S-4 | rule | text:3 | type_name | Exhaust valve | - |',
+    '| S-5 | not-a-rule | - | - | - | not-an-exclusion |',
+    '| S-6 | rule | text:4 | type_name | Round duct | - |',
+    '',
+    '## Sentences not turned into a rule',
+    'S-3: Insulation of cold-water pipes is billed by the insulation contractor.',
+    'S-5: All round ducts must be spiral-seamed.',
+  ].join('\n')
+
+  it('the tool step writes one lookup line per note: S-4 names two values, S-6 none', () => {
+    const r = prepareRuleUpload(SAMPLE, TASK)!
+    const lines = r.text.split('\n')
+    const at = lines.indexOf(`## ${LOOKUP_HEADING}`)
+    expect(at).toBeGreaterThan(lines.indexOf('## VALUES'))
+    expect(lines.slice(at + 2, at + 8)).toEqual([
+      'S-1: wording: delivered by | named: system = SYN-SPRINKLER | note: Sprinkler piping is delivered by the sprinkler contractor.',
+      'S-2: wording: not part of this contract | named: type_name = Temporary duct | note: Temporary ducts for site ventilation are not part of this contract.',
+      'S-3: wording: billed by | named: none | note: Insulation of cold-water pipes is billed by the insulation contractor.',
+      'S-4: wording: supplied by | named: type_name = Exhaust valve; loc_block = K2 | note: Exhaust valves in the basement storage rooms are supplied by the owner.',
+      'S-5: wording: none | named: type_name = Round duct | note: All round ducts must be spiral-seamed.',
+      'S-6: wording: delivered by | named: none | note: Kitchen hood ducts are delivered by the kitchen supplier.',
+    ])
+    expect(r.note).toBe('tool step: the values a rule may name listed for the model (4 ifc_class, 6 type_name, 3 system, 5 size_mm, 4 loc_block); 6 notes looked up (5 with an exclusion wording, 3 naming exactly one value)')
+    // A lookup the upload brought along is replaced, never trusted; preparing twice changes nothing.
+    const forged = r.text.replace('S-6: wording: delivered by | named: none', 'S-6: wording: delivered by | named: type_name = Round duct')
+    expect(prepareRuleUpload(forged, TASK)!.text).toBe(r.text)
+    // Without notes there is nothing to look up: only the values.
+    expect(prepareRuleUpload(SAMPLE)!.text).not.toContain(LOOKUP_HEADING)
+    expect(prepareRuleUpload(SAMPLE)!.note.endsWith('; no notes to look up')).toBe(true)
+  })
+
+  it('the answer key is exactly what the lookup lines give with the step table (judgement rows aside)', () => {
+    const lookups = prepareRuleUpload(SAMPLE, TASK)!.text.split('\n').filter((l) => /^S-\d+: wording:/.test(l))
+    const fromTable = lookups.map((l) => {
+      const [, id, wording, named] = /^(S-\d+): wording: (.*?) \| named: (.*?) \| note:/.exec(l)!
+      if (wording === 'none') return `${id} not-an-exclusion`
+      if (named.includes(';')) return `${id} more-than-one-condition`
+      if (named === 'none') return `${id} no-field-value`
+      return `${id} rule ${named}`
+    })
+    // S-3 is row 2 (a judgement: insulation is work on elements); every other note is decided by the lookup alone.
+    expect(fromTable).toEqual(['S-1 rule system = SYN-SPRINKLER', 'S-2 rule type_name = Temporary duct', 'S-3 no-field-value', 'S-4 more-than-one-condition', 'S-5 not-an-exclusion', 'S-6 no-field-value'])
+    const key = parseRuleResult(KEY).mapping.map((m) => (m.outcome === 'rule' ? `${m.sentence} rule ${m.field} = ${m.value}` : `${m.sentence} ${m.reason}`))
+    expect(key).toEqual([...fromTable.slice(0, 2), 'S-3 not-about-elements', ...fromTable.slice(3)])
+  })
+
+  it('the run\'s result: exactly two findings, each saying what the tool expected, and a per-note table', () => {
+    const r = checkRuleResult(SAMPLE, RUN, TASK)
+    expect(r.problems).toEqual([
+      'S-4: made the rule type_name = Exhaust valve, but the note names 2 values (type_name = Exhaust valve; loc_block = K2) -> expected not-a-rule (more-than-one-condition)',
+      'S-6: made the rule type_name = Round duct, but the note names no value of the data -> expected not-a-rule (no-field-value, or not-about-elements)',
+    ])
+    expect(r.out).toContain('| S-4 | supplied by | type_name = Exhaust valve; loc_block = K2 | rule type_name = Exhaust valve |')
+    expect(r.out).toContain('| S-6 | delivered by | none | rule type_name = Round duct |')
+    expect(r.out).toContain('| S-3 | billed by | none | not-a-rule (not-about-elements) |')
+  })
+
+  it('no-field-value for a note that names a value is flagged; the first wording in the note is reported', () => {
+    const note = 'Temporary ducts are excluded.'
+    const res = ['## RULES', 'none', '## Sentence mapping', '| sentence | outcome | rule | field | value | reason |', '|---|---|---|---|---|---|',
+      '| S-1 | not-a-rule | - | - | - | no-field-value |', '## Sentences not turned into a rule', `S-1: ${note}`].join('\n')
+    expect(checkRuleResult(SAMPLE, res, note).problems).toEqual(['S-1: reason no-field-value, but the note names type_name = Temporary duct (no-field-value is for a note that names no value)'])
+    expect(exclusionWordingOf('Ducts are excluded and supplied   by the owner')).toBe('excluded')
+    expect(exclusionWordingOf('Ducts are Supplied  By the owner, excluded')).toBe('supplied by')
+    expect(exclusionWordingOf('Ducts must be tested')).toBeNull()
   })
 })

@@ -53,7 +53,7 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
     before: {
       command: 'node scripts/ebom-join.mjs upload.txt --prepare > prepared.txt',
       required: false,
-      what: 'Applies the scope rules: adds the excluded_by column to ELEMENTS and the RULES NOT TIED TO DATA section. Give the skill prepared.txt (without it the skill applies the rules itself, less reliably).',
+      what: 'Works out the decisions a lookup can make: adds the excluded_by, block_known, catalogue_match and qty_source columns to ELEMENTS and the RULES NOT TIED TO DATA section. Give the skill prepared.txt (without it the skill works them out itself, less reliably).',
     },
     after: {
       command: check('ebom-join', 'upload.txt'),
@@ -63,9 +63,9 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
   'scope-rule-drafter': {
     helper: 'rule-check',
     before: {
-      command: 'node scripts/rule-check.mjs ebom-data.txt --prepare > upload.txt',
+      command: 'node scripts/rule-check.mjs ebom-data.txt --prepare --task notes.txt > upload.txt',
       required: false,
-      what: 'Adds the ## VALUES list (the only values a rule may name). Give the skill upload.txt and type the notes as the task (without it the skill writes the list itself).',
+      what: 'Adds the ## VALUES list (the only values a rule may name) and, from the notes in notes.txt, the ## NOTE LOOKUP lines (each note\'s exclusion wording and named values). Give the skill upload.txt and the same notes as the task (without it the skill does the lookups itself, less reliably).',
     },
     after: {
       command: check('rule-check', 'ebom-data.txt', ' --task notes.txt'),

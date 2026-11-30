@@ -40,7 +40,13 @@ Only if the upload has no `## VALUES` section (no tool ran, e.g. the skill is us
 yourself first, under `## VALUES` at the top of your working notes (not in the result): for each of `ifc_class`,
 `type_name`, `system`, `size_mm` and `loc_block`, every value that occurs in that ELEMENTS column, copied exactly and
 once each; for each block id, its `tab` and `title` from BLOCKS. Then work from that list exactly as above. The tool
-that writes it is `scripts/rule-check.ts <upload> --prepare`.
+that writes it is `scripts/rule-check.ts <upload> --prepare --task <notes file>`.
+
+`## NOTE LOOKUP`: also written by the tool before the run, one line per note, numbered as below:
+`S-<n>: wording: <exclusion wording found, or none> | named: <every value of ## VALUES the note names, as
+field = value; …, or none> | note: <the note>`. These are the two lookups of the step table, already done: **copy
+them, do not redo them.** A rule's field and value are always the one entry after `named:`. A field or value that is
+not after `named:` does not exist for that note, however close it sounds.
 
 The upload also has `## BLOCKS` and `## CATALOGUE`, and may have `## RULES` (rules it already has). You do not
 change them. Existing rules keep their own ids; yours are always `text:1`, `text:2`, … so they never clash.
@@ -49,28 +55,33 @@ Write the result to `output/result.md`. If you cannot write files, give the same
 
 You only READ, COMPARE and COPY. You never invent, shorten, translate or correct a field name or a value.
 
-## Per note: look up, then decide
+## Per note: read the lookup, then decide
 
-Take the notes in input order. For each note:
-
-1. **List the named values.** Go through `## VALUES` and write down every value the note names (see "Named" below).
-   A block is named by its id, its tab or its title ("basement" names `K2 (Basement, Storage rooms)`). Most notes
-   name zero or one value; write down every one, also the ones you would rather ignore.
-2. **Decide with the first row that fits:**
+Take the notes in input order. For each note, read its `## NOTE LOOKUP` line and decide with the **first row that
+fits**. Rows 1, 3, 4 and 6 only read the line; rows 2 and 5 are the only judgement calls you make.
 
 | # | if | outcome | reason |
 |---|---|---|---|
-| 1 | the note has none of the exclusion wordings below (it is a requirement, a quality or a remark, e.g. "must", "shall", "should") | not-a-rule | `not-an-exclusion` |
-| 2 | what it leaves out is work, material or cost on elements (insulation, painting, supports, installation, testing), not the elements themselves | not-a-rule | `not-about-elements` |
-| 3 | the note names two or more values (a class AND a block, two blocks, a type AND a size), or it names one value but narrows it with words that are not in the list ("ducts in block B1", "large valves", "above the ceiling") | not-a-rule | `more-than-one-condition` |
-| 4 | the note names no value in the list (a place, system or product the data does not hold) | not-a-rule | `no-field-value` |
-| 5 | the note names exactly one value and nothing narrows it | rule | `-` |
+| 1 | the line says `wording: none` | not-a-rule | `not-an-exclusion` |
+| 2 | (judgement) what the note leaves out is work, material or cost on elements (insulation, painting, supports, installation, testing), not the elements themselves | not-a-rule | `not-about-elements` |
+| 3 | `named:` has two or more entries (a class AND a block, two blocks, a type AND a size) | not-a-rule | `more-than-one-condition` |
+| 4 | the line says `named: none` | not-a-rule | `no-field-value` |
+| 5 | (judgement) `named:` has one entry, but the note narrows it with words that are not in `## VALUES` ("ducts above the ceiling", "large valves") | not-a-rule | `more-than-one-condition` |
+| 6 | `named:` has exactly one entry and nothing narrows it | rule | `-` |
 
-A rule always takes the one named value as it is: never a broader value that happens to contain the elements meant.
-"IfcDuctSegment items in the Basement" names `IfcDuctSegment` and `K2`: that is row 3, never `loc_block = K2`
-(which would also exclude every pipe and valve in K2) and never `ifc_class = IfcDuctSegment` (every duct segment
-everywhere). Words that only describe all elements of the value are no narrowing: "sprinkler **piping**" for
-`SYN-SPRINKLER`, "temporary ducts **for site ventilation**" for `Temporary duct`.
+On row 6 the rule is exactly that entry: `field` and `value` copied from after `named:`. Never a different, broader
+or "likely" value: with `named: none` (row 4) there is no rule, even when the note clearly means some elements of the
+data ("kitchen hood ducts" when the data has no hood value is not a rule on `Round duct`). With two entries (row 3)
+there is no rule on either of them: "Exhaust valves in the basement storage rooms" names `type_name = Exhaust valve`
+and `loc_block = K2`, so `type_name = Exhaust valve` would also drop exhaust valves outside the basement and
+`loc_block = K2` everything else in the basement. Words that only describe all elements of the value are no narrowing
+(row 5 does not apply): "sprinkler **piping**" for `SYN-SPRINKLER`, "temporary ducts **for site ventilation**" for
+`Temporary duct`.
+
+Only if the upload has no `## NOTE LOOKUP` section (no tool ran): do the two lookups yourself first, for each note,
+with the definitions below, and write the line in the same shape into your working notes (not into the result); then
+decide with the same table. List every named value, also the ones you would rather ignore. The tool that writes the
+section is `scripts/rule-check.ts <upload> --prepare --task <notes file>`.
 
 **Exclusion wordings** (any case; a note with one of them excludes something, a note without one never does):
 
@@ -90,7 +101,7 @@ The value must be in the note itself: "Exhaust valves …" names `Exhaust valve`
 (the class those elements also have), so a rule from it can only be `type_name = Exhaust valve`; a rule on the class
 would also drop every other air terminal. The `token` column is never named.
 
-On a rule: `field` = the column, `value` = the value copied exactly as in `## VALUES` (case, hyphens and `SYN-`
+On a rule: `field` = the column, `value` = the value copied exactly as after `named:` (case, hyphens and `SYN-`
 included; for a block, the id only, e.g. `K2`). Number the rules `text:1`, `text:2`, … in sentence order.
 
 ## Output format
@@ -129,7 +140,7 @@ Rules for this job:
 - Steel pipes in the basement are supplied by the owner.
 ```
 
-Upload as the tool hands it to you (the E-BOM data with `## VALUES`; CATALOGUE left out here):
+Upload as the tool hands it to you (the E-BOM data with `## VALUES` and `## NOTE LOOKUP`; CATALOGUE left out here):
 
 ```
 ## BLOCKS
@@ -148,6 +159,14 @@ type_name: Round duct | Steel pipe
 system: SUPPLY-1 | SYN-HOOD | HEATING-2
 size_mm: 160 | 200 | 20
 loc_block: B1 (1st floor, Staircase A apartments) | B2 (Basement, Machine room)
+## NOTE LOOKUP
+# Written by a tool before the run: per note (numbered as in the skill), the exclusion wording it has and every value of ## VALUES it names. Copy these; do not look them up again.
+S-1: wording: delivered by | named: system = SYN-HOOD | note: Hood ducts are delivered by the kitchen supplier.
+S-2: wording: installed by | named: none | note: Pipe supports are installed by the steel contractor.
+S-3: wording: belong to | named: loc_block = B1 | note: Ducts above the ceiling in block B1 belong to the ceiling contractor.
+S-4: wording: none | named: none | note: All heating pipes must be pressure tested.
+S-5: wording: supplied by | named: none | note: The roof fans are supplied by the owner.
+S-6: wording: supplied by | named: type_name = Steel pipe; loc_block = B2 | note: Steel pipes in the basement are supplied by the owner.
 ```
 
 Output:
@@ -174,18 +193,19 @@ S-5: The roof fans are supplied by the owner.
 S-6: Steel pipes in the basement are supplied by the owner.
 ```
 
-Why: "Rules for this job:" is a lead-in, not a rule, and the bullets are dropped, so the six lines are S-1 to S-6.
-The named values, looked up in `## VALUES`: S-1 names `SYN-HOOD` ("hood"; "ducts" only describes them), S-3 names
-`B1`, S-4 names nothing a rule could use, S-5 names nothing (no fan, no roof in the list), S-6 names `Steel pipe`
-and `B2` ("basement" is B2's tab). So: S-1 is the one rule, with `SYN-HOOD` copied exactly. S-2 leaves out supports,
-not pipes (row 2): a rule on the pipes would wrongly drop them. S-3 names one block but narrows it to ducts above
-the ceiling (row 3). S-4 is a requirement, not an exclusion (row 1). S-5 names no value (row 4): no value is made up.
-S-6 names two values (row 3): `loc_block = B2` would also exclude everything else in the basement, and
+Why: "Rules for this job:" is a lead-in, not a rule, and the bullets are dropped, so the six lines are S-1 to S-6,
+as in `## NOTE LOOKUP`. Reading each lookup line with the table: S-1 has a wording and one entry, `system = SYN-HOOD`,
+and nothing narrows it ("ducts" only describes hood ducts): row 6, the one rule, with the entry copied exactly. S-2
+leaves out supports, not pipes (row 2, a judgement): a rule on the pipes would wrongly drop them. S-3 has one entry,
+`loc_block = B1`, but narrows it to ducts above the ceiling (row 5, a judgement). S-4 says `wording: none`: a
+requirement, not an exclusion (row 1). S-5 says `named: none`: no fan and no roof in the data (row 4), so no value is
+made up. S-6 has two entries (row 3): `loc_block = B2` would also exclude everything else in the basement, and
 `type_name = Steel pipe` every steel pipe everywhere, so neither is written.
 
 ## Hard constraints
 
-- Never invent a field or a value: a rule's value is always one listed in `## VALUES`, copied exactly.
+- Never invent a field or a value: a rule's field and value are always the one entry after `named:` in the note's
+  `## NOTE LOOKUP` line, copied exactly. A note with `named: none` is never a rule.
 - Never write a rule on one of several named values, or on a value broader than the note (a block for "ducts in the
   basement", a class for "exhaust valves").
 - Never shorten, translate or correct a value: `SYN-SPRINKLER` stays `SYN-SPRINKLER`.

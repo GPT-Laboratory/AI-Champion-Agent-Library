@@ -1,14 +1,21 @@
 // The tool step in front of the ifc-ebom-compiler (own design, deterministic, no I/O). Run by the app before every
-// Try It Out job of that agent (src/lib/server/tryitout/preRunStep.ts), so the model never decides scope exclusions:
-// - ELEMENTS gets a column `excluded_by`: the id of the first scope rule whose field holds exactly its value on that
-//   row (the same matching as step 1 of decideElement in ./ebomJoin), or `-`;
-// - a section `## RULES NOT TIED TO DATA` lists the rule lines that are not in the rule shape or name no ELEMENTS
-//   column (or `none`). A well-formed rule that matches no element is tied; it just excludes nothing.
-// `## RULES` is left as it is. An `excluded_by` column or a RULES NOT TIED TO DATA section already in the upload is
-// replaced, never trusted. An upload the helper cannot read is returned unchanged (null).
-import { EbomError, parseUpload, type ElementRow } from './ebomJoin'
+// Try It Out job of that agent (src/lib/server/tryitout/preRunStep.ts), so the model decides nothing a lookup can
+// decide. ELEMENTS gets four columns, each the answer of one part of the SKILL.md step table, worked out with the same
+// rules as decideElement in ./ebomJoin:
+// - `excluded_by`: the id of the first scope rule whose field holds exactly its value on that row, or `-` (step 1);
+// - `block_known`: Y when loc_block is a block id of BLOCKS, N when it is `review` or unknown (step 2);
+// - `catalogue_match`: the one CATALOGUE name with the same ifc_class, geom_family and size_mm, `none` or `several`
+//   (steps 3 and 4);
+// - `qty_source`: for a single match, `count` (unit kpl), `stated` or `geom` (the length to copy), `zero` (zero or
+//   negative) or `unsettled` (no stated length, readings do not agree); `-` without a single match (steps 5 to 10).
+// A section `## RULES NOT TIED TO DATA` lists the rule lines that are not in the rule shape or name no ELEMENTS column
+// (or `none`); a well-formed rule that matches no element is tied, it just excludes nothing.
+// `## RULES` is left as it is. Tool columns or an untied section already in the upload are replaced, never trusted.
+// An upload the helper cannot read is returned unchanged (null).
+import { EbomError, parseUpload, toMicro, type ElementRow, type Upload } from './ebomJoin'
 
 export const EXCLUDED_BY = 'excluded_by'
+export const TOOL_COLUMNS = [EXCLUDED_BY, 'block_known', 'catalogue_match', 'qty_source'] as const
 export const UNTIED_HEADING = 'RULES NOT TIED TO DATA'
 
 export interface PreparedUpload {
@@ -18,6 +25,22 @@ export interface PreparedUpload {
 }
 
 const heading = (l: string): string | null => (/^##\s/.test(l.trim()) ? l.trim().replace(/^##\s+/, '').trim().toUpperCase() : null)
+
+/** The four tool columns of one element. */
+export function toolColumns(e: ElementRow, u: Upload): Record<(typeof TOOL_COLUMNS)[number], string> {
+  const excluded = u.rules.find((r) => e[r.field as keyof ElementRow] === r.value)?.id ?? '-'
+  const blockKnown = e.loc_block !== 'review' && u.blocks.some((b) => b.block_id === e.loc_block) ? 'Y' : 'N'
+  const hits = u.catalogue.filter((c) => c.ifc_class === e.ifc_class && c.geom_family === e.geom_family && c.size_mm === e.size_mm)
+  const match = hits.length === 0 ? 'none' : hits.length > 1 ? 'several' : hits[0].name
+  let qty = '-'
+  if (hits.length === 1) {
+    if (hits[0].unit === 'kpl') qty = 'count'
+    else if (e.stated_length_m !== '') qty = toMicro(e.stated_length_m) <= 0n ? 'zero' : 'stated'
+    else if (e.geom_check === 'agree') qty = toMicro(e.geom_centreline_m || '0') <= 0n ? 'zero' : 'geom'
+    else qty = 'unsettled'
+  }
+  return { excluded_by: excluded, block_known: blockKnown, catalogue_match: match, qty_source: qty }
+}
 
 export function prepareEbomUpload(text: string): PreparedUpload | null {
   const src = text.replace(/\r\n?/g, '\n').split('\n')
@@ -29,29 +52,25 @@ export function prepareEbomUpload(text: string): PreparedUpload | null {
     if (h !== null) skipping = h === UNTIED_HEADING
     if (!skipping) kept.push(l)
   }
-  let u
+  let u: Upload
   try {
     u = parseUpload(kept.join('\n'))
   } catch (e) {
     if (e instanceof EbomError) return null
     throw e
   }
-  const excludedBy = (e: ElementRow) => u.rules.find((r) => e[r.field as keyof ElementRow] === r.value)?.id ?? '-'
-  const byToken = new Map(u.elements.map((e) => [e.token, excludedBy(e)]))
+  const byToken = new Map(u.elements.map((e) => [e.token, toolColumns(e, u)]))
+  const untied = () => [`## ${UNTIED_HEADING}`, ...(u.untiedRules.length ? u.untiedRules : ['none'])]
 
   const out: string[] = []
   let section: string | null = null
   let header: string[] | null = null
-  let drop = -1
+  let drop: number[] = []
   for (const l of kept) {
     const h = heading(l)
     if (h !== null) {
-      if (h === 'ELEMENTS') {
-        out.push(l) // the section's lines follow
-      } else {
-        if (section === 'ELEMENTS') out.push(`## ${UNTIED_HEADING}`, ...(u.untiedRules.length ? u.untiedRules : ['none']))
-        out.push(l)
-      }
+      if (section === 'ELEMENTS') out.push(...untied())
+      out.push(l)
       section = h
       continue
     }
@@ -62,21 +81,20 @@ export function prepareEbomUpload(text: string): PreparedUpload | null {
     const cells = l.split(',').map((c) => c.trim())
     if (!header) {
       header = cells
-      drop = header.indexOf(EXCLUDED_BY)
-      out.push([...header.filter((_, i) => i !== drop), EXCLUDED_BY].join(','))
+      drop = header.flatMap((c, i) => ((TOOL_COLUMNS as readonly string[]).includes(c) ? [i] : []))
+      out.push([...header.filter((_, i) => !drop.includes(i)), ...TOOL_COLUMNS].join(','))
       continue
     }
-    const row = cells.filter((_, i) => i !== drop)
-    const token = cells[header.indexOf('token')]
-    out.push([...row, byToken.get(token) ?? '-'].join(','))
+    const tool = byToken.get(cells[header.indexOf('token')])
+    out.push([...cells.filter((_, i) => !drop.includes(i)), ...TOOL_COLUMNS.map((c) => tool?.[c] ?? '-')].join(','))
   }
   if (section === 'ELEMENTS') {
     while (out.length && out[out.length - 1].trim() === '') out.pop()
-    out.push(`## ${UNTIED_HEADING}`, ...(u.untiedRules.length ? u.untiedRules : ['none']))
+    out.push(...untied())
   }
-  const hits = u.elements.filter((e) => byToken.get(e.token) !== '-').map((e) => `${e.token} ${byToken.get(e.token)}`)
+  const excluded = u.elements.filter((e) => byToken.get(e.token)!.excluded_by !== '-').map((e) => `${e.token} ${byToken.get(e.token)!.excluded_by}`)
   const note =
-    `tool step: excluded_by worked out for ${u.elements.length} elements from ${u.rules.length} ${u.rules.length === 1 ? 'rule' : 'rules'}` +
-    `${hits.length ? ` (${hits.join(', ')})` : ' (none excluded)'}; ${u.untiedRules.length} not tied to data`
+    `tool step: excluded_by, block_known, catalogue_match and qty_source worked out for ${u.elements.length} elements from ${u.rules.length} ${u.rules.length === 1 ? 'rule' : 'rules'}` +
+    `${excluded.length ? ` (excluded: ${excluded.join(', ')})` : ' (none excluded)'}; ${u.untiedRules.length} not tied to data`
   return { text: out.join('\n') + (text.endsWith('\n') ? '\n' : ''), note }
 }

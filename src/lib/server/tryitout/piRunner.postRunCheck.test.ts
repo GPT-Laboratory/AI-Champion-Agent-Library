@@ -63,7 +63,7 @@ afterEach(() => {
 })
 
 /** A container run whose agent writes `result` to output/result.md; returns the job's events and artifact entries. */
-async function run(slug: string, upload: string | null, result: string) {
+async function run(slug: string, upload: string | null, result: string, task = 'Compile the attached upload') {
   const runtime: Fake = fakeMod.createFakeRuntime()
   const svc = svcMod.createTryItOutService({ runtime, config: cfgMod.parseRunnerConfig({}), instanceId: 't' })
   svcMod.__setTryItOutServiceForTests(svc)
@@ -81,7 +81,7 @@ async function run(slug: string, upload: string | null, result: string) {
     }
     return 0
   })
-  const job = jobsMod.createJob(slug, 'Compile the attached upload', upload === null ? null : new File(['x'], 'in.txt'), 'anon:s1')
+  const job = jobsMod.createJob(slug, task, upload === null ? null : new File(['x'], 'in.txt'), 'anon:s1')
   if (upload !== null) {
     const p = jobsMod.inputFilePath(job.jobId)
     await mkdir(dirname(p), { recursive: true })
@@ -113,16 +113,29 @@ describe('post-run check, container path', () => {
     expect(Object.keys(r.entries).sort()).toEqual(['ebom-join-check.md', 'ebom.xlsx', 'result.md'])
   })
 
-  it('the tool step writes excluded_by and the untied rules into the staged upload, before pi starts', async () => {
+  it('the tool step writes the four tool columns and the untied rules into the staged upload, before pi starts', async () => {
     const r = await run('ifc-ebom-compiler', SAMPLE, KEY)
-    expect(r.staged!.upload).toContain('loc_block,excluded_by\n')
-    expect(r.staged!.upload).toContain('E-06,IfcPipeSegment,Copper pipe,SYN-SPRINKLER,15,straight,1.80,1.801,agree,K3,rules:1')
+    expect(r.staged!.upload).toContain('loc_block,excluded_by,block_known,catalogue_match,qty_source\n')
+    expect(r.staged!.upload).toContain('E-06,IfcPipeSegment,Copper pipe,SYN-SPRINKLER,15,straight,1.80,1.801,agree,K3,rules:1,Y,SYN Copper pipe 15,stated')
     expect(r.staged!.upload).toContain('## RULES NOT TIED TO DATA\nrules:3: Insulation of cold-water pipes is billed by the insulation contractor')
-    const step = r.events.findIndex((e) => e.startsWith('tool step: excluded_by worked out for 11 elements from 2 rules (E-05 rules:2, E-06 rules:1)'))
+    const step = r.events.findIndex((e) => e.startsWith('tool step: excluded_by, block_known, catalogue_match and qty_source worked out for 11 elements from 2 rules (excluded: E-05 rules:2, E-06 rules:1)'))
     expect(step).toBeGreaterThan(-1)
     expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
     // The check still compares with the original upload: the key matches.
     expect(r.events).toContain('helper check: the class rows match the ebom-join helper on every cell')
+  })
+
+  it('scope-rule-drafter: the tool step reads the notes from the task and writes the note lookup into the upload', async () => {
+    const dir = 'data/tryitout-prompts/scope-rule-drafter'
+    const notes = 'Exhaust valves in the basement storage rooms are supplied by the owner.\nKitchen hood ducts are delivered by the kitchen supplier.'
+    const r = await run('scope-rule-drafter', readFileSync(`${dir}/sample-ebom-input.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'), notes)
+    expect(r.staged!.task).toBe(notes)
+    expect(r.staged!.upload).toContain('\n## NOTE LOOKUP\n')
+    expect(r.staged!.upload).toContain('S-1: wording: supplied by | named: type_name = Exhaust valve; loc_block = K2 | note: Exhaust valves')
+    expect(r.staged!.upload).toContain('S-2: wording: delivered by | named: none | note: Kitchen hood ducts')
+    const step = r.events.findIndex((e) => e.endsWith('; 2 notes looked up (2 with an exclusion wording, 0 naming exactly one value)'))
+    expect(step).toBeGreaterThan(-1)
+    expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
   })
 
   it('other agents: the upload is staged byte for byte, with no tool step', async () => {

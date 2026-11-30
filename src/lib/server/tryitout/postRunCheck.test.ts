@@ -215,4 +215,18 @@ describe('scope-rule-drafter check', () => {
     expect(r.check?.status).toBe('not-checked')
     expect(r.check?.summary).toMatch(/could not read the input or result \(no "## ELEMENTS" section with a header in the attached data\)/)
   })
+  it('a helper that prints a dry run after its findings: the count and the list are the n findings, not the table (run of 30.11)', () => {
+    const { task, input, key } = sampleOf('scope-rule-drafter')
+    // S-6 made a rule on a value its note does not name; the dry run printed after it is not a finding.
+    const bad = key
+      .replace(/(text:2: [^\n]*\n)/, '$1text:3: type_name = Round duct -> exclude (S-6: Kitchen hood ducts are delivered by the kitchen supplier.)\n')
+      .replace('| S-6 | not-a-rule | - | - | - | no-field-value |', '| S-6 | rule | text:3 | type_name | Round duct | - |')
+      .replace('S-6: Kitchen hood ducts are delivered by the kitchen supplier.\n', '')
+    const r = runPostRunCheck('scope-rule-drafter', { task, upload: input, files: { 'result.md': enc(bad) } })
+    expect(r.check?.status).toBe('differences')
+    expect(r.check?.summary).toBe('1 mismatch with the rule-check helper (details in rule-check-check.md)')
+    const report = dec(r.files.find((f) => f.name === 'rule-check-check.md')!.bytes)
+    const listed = report.slice(report.indexOf('## Mismatches'), report.indexOf('## Helper output'))
+    expect(listed.trim().split('\n')).toEqual(['## Mismatches', '- S-6: made the rule type_name = Round duct, but the note names no value of the data -> expected not-a-rule (no-field-value, or not-about-elements)'])
+  })
 })

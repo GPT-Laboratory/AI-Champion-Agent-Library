@@ -14,4 +14,12 @@ describe('runPreRunStep', () => {
     }
     expect(runPreRunStep('x', 'in', new Map([['x', boom]]))).toEqual({ text: 'in', event: 'tool step failed to run; the input is passed on unchanged' })
   })
+
+  it('the task text reaches the step (the rule agent\'s notes)', () => {
+    const seen: (string | undefined)[] = []
+    const spy: PreRunStep = (input, task) => (seen.push(task), { text: input, note: 'n' })
+    runPreRunStep('x', 'in', new Map([['x', spy]]), 'the notes')
+    runPreRunStep('x', 'in', new Map([['x', spy]]))
+    expect(seen).toEqual(['the notes', undefined])
+  })
 })
