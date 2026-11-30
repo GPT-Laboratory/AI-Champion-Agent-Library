@@ -13,8 +13,10 @@
     kinds?: string[]
     selectedKind?: string
     onKindChange?: (value: string) => void
+    /** A link to the pipelines list, shown after Status in the same shape as the filters; none when absent. */
+    pipelinesHref?: string
   }
-  let { categories, llms, maturityStatuses, selectedCategory, selectedLlm, selectedMaturity, onCategoryChange, onLlmChange, onMaturityChange, onClear, kinds, selectedKind = '', onKindChange }: Props = $props()
+  let { categories, llms, maturityStatuses, selectedCategory, selectedLlm, selectedMaturity, onCategoryChange, onLlmChange, onMaturityChange, onClear, kinds, selectedKind = '', onKindChange, pipelinesHref }: Props = $props()
 
   let categoryEl: HTMLSelectElement | undefined = $state()
 
@@ -73,6 +75,19 @@
       {/each}
     </select>
   </div>
+
+  {#if pipelinesHref}
+    <div>
+      <span class="block text-xs font-medium text-gray-700 mb-1" aria-hidden="true">Pipelines</span>
+      <a
+        href={pipelinesHref}
+        class="inline-flex min-h-[44px] items-center rounded border border-gray-500 bg-white px-3 py-2 text-sm text-gray-900 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-indigo-600"
+        data-testid="filter-pipelines"
+      >
+        Agent pipelines <span aria-hidden="true" class="ml-2 text-gray-600">&rarr;</span>
+      </a>
+    </div>
+  {/if}
 
   {#if kinds && kinds.length > 1}
     <div>

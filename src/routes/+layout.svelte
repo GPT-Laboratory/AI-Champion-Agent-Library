@@ -22,7 +22,6 @@
         {/if}
       </div>
       <div class="flex items-center gap-4">
-        <a href="/pipelines" class="text-sm font-medium text-gray-900 underline">Pipelines</a>
         {#if data.compareEnabled}
           <a href="/compare" class="text-sm font-medium text-gray-900 underline">Compare agents</a>
         {/if}

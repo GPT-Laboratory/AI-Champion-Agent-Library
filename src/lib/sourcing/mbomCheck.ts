@@ -5,13 +5,20 @@
 // equal req_dn and req_material (an empty requirement, written `any`, matches anything). From the candidates follow
 // the status (0 no-match, 1 matched, 2+ ambiguous), the unit check, the near misses, the review flag, the M-BOM rows
 // and the open items. Without a result it writes the whole reference result; with one, it compares the agent's
-// `## Per-line rows`, `## M-BOM draft` and `## Open items for the engineer` with it.
+// `## Matching stages`, `## Per-line rows`, `## M-BOM draft` and `## Open items for the engineer` with it.
+// prepareSourcingUpload is the tool step before the run (src/lib/server/tryitout/preRunStep.ts): it writes the
+// matching stages and the per-line decisions into the upload, so the model copies them instead of matching itself.
 export class ParseError extends Error {}
 
 export const LINE_COLS = ['line_id', 'description', 'req_class', 'req_dn', 'req_material', 'qty', 'unit'] as const
 export const CATALOG_COLS = ['product_id', 'supplier', 'name', 'class', 'dn', 'material', 'sales_unit', 'in_stock'] as const
 export const PER_LINE_COLS = ['line_id', 'description', 'qty', 'unit', 'candidates', 'status', 'unit_same', 'near_miss', 'review', 'note'] as const
 export const MBOM_COLS = ['line_id', 'product_id', 'supplier', 'qty', 'unit', 'sales_unit'] as const
+export const STAGE_COLS = ['line_id', 'description', 'same class', '+ same size', '+ same material', 'status'] as const
+export const STAGES_HEADING = 'Matching stages'
+export const STAGES_TEXT = 'Catalog rows left after each test, read left to right: same class, then same size, then same material. A size or material the E-BOM line leaves empty accepts any.'
+export const TOOL_STAGES = 'MATCHING STAGES'
+export const TOOL_DECISIONS = 'LINE DECISIONS'
 export const OPEN_HEADING = 'Open items for the engineer'
 export const CLOSING_LINE = 'Draft for engineer review. Candidates come only from the supplied synthetic catalog excerpt; no catalog lookup was made.'
 
@@ -74,8 +81,6 @@ export function parseSourcingInput(text: string): SourcingInput {
   return { lines, catalog }
 }
 
-const any = (v: string) => (v === '' ? 'any' : v)
-const empty = (v: string) => (v === '' ? 'empty' : v)
 const eq = (req: string, cat: string) => req === '' || req === cat
 
 /** The skill's decision for every E-BOM line. */
@@ -107,30 +112,25 @@ function reason(r: LineResult): string {
   return r.note
 }
 
-/** The whole result as the skill asks for it, worked out by the helper. */
-export function referenceResult(input: SourcingInput): string {
-  const results = matchLines(input)
-  const checks: string[] = []
-  for (const r of results) {
-    const l = r.line
-    for (const c of input.catalog) {
-      if (c.class !== l.req_class) {
-        checks.push(`${l.line_id} ${c.product_id}: cls=${l.req_class}/${c.class} N => -`)
-        continue
-      }
-      const dn = eq(l.req_dn, c.dn)
-      const mat = eq(l.req_material, c.material)
-      const hit = dn && mat
-      checks.push(
-        `${l.line_id} ${c.product_id}: cls=${l.req_class}/${c.class} Y dn=${any(l.req_dn)}/${empty(c.dn)} ${dn ? 'Y' : 'N'} mat=${any(l.req_material)}/${empty(c.material)} ${mat ? 'Y' : 'N'} => ${hit ? `HIT sup=${c.supplier} su=${c.sales_unit} stock=${c.in_stock}` : '-'}`,
-      )
-    }
-    checks.push(
-      `${l.line_id} req_dn=${any(l.req_dn)} req_mat=${any(l.req_material)} U=${r.underspecified ? 'Y' : 'N'} hits=${ids(r.hits) || 'none'} count=${r.hits.length} same_class=${ids(r.sameClass) || 'none'}`,
-    )
-    if (r.status === 'matched') checks.push(`${l.line_id} unit=${l.unit}/${r.hits[0].sales_unit} unit_same=${r.unitSame ? 'Y' : 'N'}`)
+const shown = (rows: Row[]) => rows.map((r) => r.product_id).join(', ') || 'none'
+
+/** One row of the matching stages: the catalog rows left after each test; `-` once nothing is left. */
+export function stageRow(r: LineResult): string[] {
+  const l = r.line
+  const size = r.sameClass.filter((c) => eq(l.req_dn, c.dn))
+  // The note in parentheses says why a stage is empty, or that the line accepts any value; it is free text.
+  const cell = (prev: Row[], now: Row[], given: string, what: string, wanted: string) => {
+    if (prev.length === 0) return '-'
+    if (given === '') return `${shown(now)} (any ${what})`
+    return now.length ? shown(now) : `none (${wanted} wanted)`
   }
-  const perLine = results.map((r) => [
+  const status = r.status === 'no-match' ? 'no-match' : `${r.status}: ${shown(r.hits)}`
+  const cls = r.sameClass.length ? shown(r.sameClass) : `none (no row of class ${l.req_class})`
+  return [l.line_id, l.description, cls, cell(r.sameClass, size, l.req_dn, 'size', `size ${l.req_dn}`), cell(size, r.hits, l.req_material, 'material', l.req_material), status]
+}
+
+function perLineRows(results: LineResult[]): string[][] {
+  return results.map((r) => [
     r.line.line_id,
     r.line.description,
     r.line.qty,
@@ -142,11 +142,19 @@ export function referenceResult(input: SourcingInput): string {
     r.review ? 'YES' : 'NO',
     r.note,
   ])
+}
+
+/** The whole result as the skill asks for it, worked out by the helper. */
+export function referenceResult(input: SourcingInput): string {
+  const results = matchLines(input)
+  const perLine = perLineRows(results)
   const matched = results.filter((r) => r.status === 'matched')
   const open = results.filter((r) => r.review)
   return [
-    '## Match checks',
-    ...checks,
+    `## ${STAGES_HEADING}`,
+    STAGES_TEXT,
+    '',
+    table(STAGE_COLS, results.map(stageRow)),
     '',
     '## Per-line rows',
     table(PER_LINE_COLS, perLine),
@@ -164,6 +172,51 @@ export function referenceResult(input: SourcingInput): string {
   ].join('\n')
 }
 
+// ------------------------------------------------------------------ the tool step before the run
+
+const headingOf = (l: string): string | null => (/^##\s/.test(l.trim()) ? l.trim().replace(/^##\s+/, '').trim().toUpperCase() : null)
+
+/**
+ * The upload with `## MATCHING STAGES` (the stages table, for the result's `## Matching stages`) and
+ * `## LINE DECISIONS` (the per-line rows, for the result's `## Per-line rows`) (re)written after it, worked out by
+ * matchLines. Sections of those names the upload brought along are replaced, never trusted. Null when the upload
+ * cannot be read.
+ */
+export function prepareSourcingUpload(text: string): { text: string; note: string } | null {
+  const kept: string[] = []
+  let skipping = false
+  for (const l of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const h = headingOf(l)
+    if (h !== null) skipping = h === TOOL_STAGES || h === TOOL_DECISIONS
+    if (!skipping) kept.push(l)
+  }
+  let input: SourcingInput
+  try {
+    input = parseSourcingInput(kept.join('\n'))
+  } catch (e) {
+    if (e instanceof ParseError) return null
+    throw e
+  }
+  while (kept.length && kept[kept.length - 1].trim() === '') kept.pop()
+  const results = matchLines(input)
+  const out = [
+    ...kept,
+    `## ${TOOL_STAGES}`,
+    `# Written by a tool before the run. Copy the next sentence and the table, unchanged, into the result under ## ${STAGES_HEADING}.`,
+    STAGES_TEXT,
+    '',
+    table(STAGE_COLS, results.map(stageRow)),
+    `## ${TOOL_DECISIONS}`,
+    '# Written by a tool before the run: the decision for every E-BOM line. Copy the table, unchanged, into the result under ## Per-line rows.',
+    table(PER_LINE_COLS, perLineRows(results)),
+  ]
+  const n = (st: Status) => results.filter((r) => r.status === st).length
+  return {
+    text: `${out.join('\n')}\n`,
+    note: `tool step: ${results.length} E-BOM lines matched against ${input.catalog.length} catalog rows (${n('matched')} matched, ${n('ambiguous')} ambiguous, ${n('no-match')} no-match)`,
+  }
+}
+
 // ------------------------------------------------------------------ reading and comparing a result
 
 /** The lines under `## <name>` (blank lines dropped), or null when the result has no such heading. */
@@ -179,8 +232,9 @@ function readTable(lines: string[], cols: readonly string[], name: string): Row[
   let head: string[] | null = null
   const rows: Row[] = []
   for (const l of lines) {
-    if (!l.startsWith('|')) continue
-    const cells = l.replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+    // A markdown table; the outer pipes may be left out (`line_id | product_id | ...`).
+    if (!l.includes('|')) continue
+    const cells = l.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
     if (cells.every((c) => /^:?-+:?$/.test(c))) continue
     if (!head) {
       head = cells
@@ -216,26 +270,47 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   if (resultText === undefined) return { code: 0, out: referenceResult(input), problems: [], results }
 
   const problems: string[] = []
-  let perLine: Row[]
-  let mbom: Row[] | null
-  try {
-    const pl = section(resultText, 'Per-line rows')
-    if (!pl) throw new ParseError('no `## Per-line rows` section in the result')
-    perLine = readTable(pl, PER_LINE_COLS, 'Per-line rows')
-    const mb = section(resultText, 'M-BOM draft')
-    if (!mb) throw new ParseError('no `## M-BOM draft` section in the result')
-    mbom = mb.length === 1 && mb[0].toLowerCase() === 'none' ? [] : readTable(mb, MBOM_COLS, 'M-BOM draft')
-  } catch (e) {
-    if (e instanceof ParseError) return { code: 2, out: `error: ${e.message}`, problems: [], results }
-    throw e
+  // A missing or unreadable section is a finding of its own; the other sections are still checked.
+  const tableOf = (name: string, cols: readonly string[], noneOk: boolean): Row[] | null => {
+    const lines = section(resultText, name)
+    if (!lines) return void problems.push(`no \`## ${name}\` section`), null
+    if (noneOk && lines.length >= 1 && /^none\b/i.test(lines[0]) && !lines.some((l) => l.includes('|'))) return []
+    try {
+      return readTable(lines, cols, name)
+    } catch (e) {
+      if (!(e instanceof ParseError)) throw e
+      problems.push(`${name}: ${e.message}${e.message.startsWith('no table') ? ` (write a markdown table with the header | ${cols.join(' | ')} |${noneOk ? ', or none' : ''})` : ''}`)
+      return null
+    }
+  }
+  const stages = tableOf(STAGES_HEADING, STAGE_COLS, false)
+  const perLine = tableOf('Per-line rows', PER_LINE_COLS, false)
+  const mbom = tableOf('M-BOM draft', MBOM_COLS, true)
+
+  // Matching stages: one row per E-BOM line, in order, each stage the catalog rows the tool leaves (notes in
+  // parentheses, such as "(any size)", are free text).
+  if (stages) {
+    const sGot = stages.map((r) => r.line_id)
+    const sWant = results.map((r) => r.line.line_id)
+    if (sGot.join(',') !== sWant.join(',')) problems.push(`${STAGES_HEADING} rows are ${sGot.join(', ') || 'none'}; expected one per E-BOM line in order: ${sWant.join(', ')}`)
+    for (const r of results) {
+      const row = stages.find((x) => x.line_id === r.line.line_id)
+      if (!row) continue
+      const want = stageRow(r)
+      for (const [i, col] of STAGE_COLS.entries()) {
+        if (col === 'line_id' || col === 'description') continue
+        const norm = (v: string) => (col === 'status' ? `${v.split(':')[0].trim()} ${idList(v.split(':')[1] ?? '')}` : idList(v.replace(/\([^)]*\)/g, '')))
+        if (norm(row[col] ?? '') !== norm(want[i])) problems.push(`${r.line.line_id} (${STAGES_HEADING}): ${col} is "${row[col] ?? ''}", helper says "${want[i]}"`)
+      }
+    }
   }
 
   // Per-line rows: one per E-BOM line, in order; the copied cells and every derived cell (the note is free text).
   const want = results.map((r) => r.line.line_id)
-  const got = perLine.map((r) => r.line_id)
-  if (got.join(',') !== want.join(',')) problems.push(`Per-line rows are ${got.join(', ') || 'none'}; expected one per E-BOM line in order: ${want.join(', ')}`)
+  const got = (perLine ?? []).map((r) => r.line_id)
+  if (perLine && got.join(',') !== want.join(',')) problems.push(`Per-line rows are ${got.join(', ') || 'none'}; expected one per E-BOM line in order: ${want.join(', ')}`)
   for (const r of results) {
-    const row = perLine.find((x) => x.line_id === r.line.line_id)
+    const row = perLine?.find((x) => x.line_id === r.line.line_id)
     if (!row) continue
     const id = r.line.line_id
     const expect: Record<string, string> = {
@@ -258,7 +333,7 @@ export function checkSourcingResult(inputText: string, resultText?: string): Sou
   const matched = results.filter((r) => r.status === 'matched')
   const mGot = (mbom ?? []).map((r) => r.line_id)
   const mWant = matched.map((r) => r.line.line_id)
-  if (mGot.join(',') !== mWant.join(',')) problems.push(`M-BOM draft rows are ${mGot.join(', ') || 'none'}; expected the matched lines: ${mWant.join(', ') || 'none'}`)
+  if (mbom && mGot.join(',') !== mWant.join(',')) problems.push(`M-BOM draft rows are ${mGot.join(', ') || 'none'}; expected the matched lines: ${mWant.join(', ') || 'none'}`)
   for (const r of matched) {
     const row = (mbom ?? []).find((x) => x.line_id === r.line.line_id)
     if (!row) continue

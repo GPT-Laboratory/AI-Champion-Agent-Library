@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { PRE_RUN_STEPS, runPreRunStep, type PreRunStep } from './preRunStep'
 
 describe('runPreRunStep', () => {
-  it('ifc-ebom-compiler and scope-rule-drafter have a step; other slugs and prototype names pass the input through', () => {
-    expect([...PRE_RUN_STEPS.keys()]).toEqual(['ifc-ebom-compiler', 'scope-rule-drafter'])
+  it('ifc-ebom-compiler, scope-rule-drafter and product-sourcing-mbom have a step; other slugs and prototype names pass the input through', () => {
+    expect([...PRE_RUN_STEPS.keys()]).toEqual(['ifc-ebom-compiler', 'scope-rule-drafter', 'product-sourcing-mbom'])
     for (const slug of ['qto-normalization', 'constructor', '__proto__']) expect(runPreRunStep(slug, 'x')).toEqual({ text: 'x', event: null })
   })
 

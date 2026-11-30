@@ -74,6 +74,14 @@ export function findResultFile(files: Readonly<Record<string, Uint8Array>>, has:
   return null
 }
 
+/** What the main result file has instead, so a missing section can be told from a misnamed one. */
+export function headingsFound(files: Readonly<Record<string, Uint8Array>>): string {
+  const name = 'result.md' in files ? 'result.md' : Object.keys(files).sort().find((n) => /\.(md|txt)$/i.test(n))
+  if (!name) return 'The output has no result file.'
+  const hs = text(files[name]).split(/\r?\n/).map((l) => l.trim()).filter((l) => /^#{1,3}\s/.test(l)).map((l) => l.slice(0, 60))
+  return hs.length ? `Headings in ${name}: ${hs.slice(0, 8).join('; ')}${hs.length > 8 ? '; ...' : ''}.` : `${name} has no headings.`
+}
+
 function reportHead(helper: string, source: string, what: string): string {
   return [
     `# ${helper} check`,
@@ -215,10 +223,11 @@ export function helperCheck(spec: HelperCheckSpec): PostRunCheck {
     const head = (what: string) => reportHead(spec.helper, sourceOf(upload), what)
     const resultFile = findResultFile(files, has)
     if (resultFile === null) {
+      const found = headingsFound(files)
       return {
         file,
-        text: `${head('Result checked: none.')}\nThe output has no \`## ${spec.section}\` table, so nothing was checked.\n`,
-        summary: `helper check: no ${spec.section} table in the output, nothing checked`,
+        text: `${head('Result checked: none.')}\nThe output has no \`## ${spec.section}\` table, so nothing was checked. ${found}\n`,
+        summary: `helper check: no ${spec.section} table in the output, nothing checked (${found.replace(/\.$/, '')})`,
         status: 'not-checked',
         findings: [],
       }

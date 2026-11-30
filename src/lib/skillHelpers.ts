@@ -94,7 +94,12 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
   },
   'product-sourcing-mbom': {
     helper: 'sourcing-match',
-    after: { command: check('sourcing-match', 'upload.txt'), what: 'Checks the per-line rows, the M-BOM draft and the open items cell by cell against the skill\'s matching rules; without result.md it prints the reference result.' },
+    before: {
+      command: 'node scripts/sourcing-match.mjs upload.txt --prepare > prepared.txt',
+      required: false,
+      what: 'Does the matching: adds the MATCHING STAGES table (catalog rows left after the class, size and material tests) and the LINE DECISIONS table. Give the skill prepared.txt (without it the skill does the matching itself, less reliably).',
+    },
+    after: { command: check('sourcing-match', 'upload.txt'), what: 'Checks the matching stages, the per-line rows, the M-BOM draft and the open items cell by cell against the skill\'s matching rules; without result.md it prints the reference result.' },
   },
 }
 

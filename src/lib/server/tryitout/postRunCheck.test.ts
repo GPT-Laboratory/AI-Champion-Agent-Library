@@ -230,3 +230,22 @@ describe('scope-rule-drafter check', () => {
     expect(listed.trim().split('\n')).toEqual(['## Mismatches', '- S-6: made the rule type_name = Round duct, but the note names no value of the data -> expected not-a-rule (no-field-value, or not-about-elements)'])
   })
 })
+
+describe('product-sourcing-mbom check', () => {
+  it('a result without the Per-line rows table: the report and the summary name the headings it has instead', () => {
+    const { task, input } = sampleOf('product-sourcing-mbom')
+    const result = '## Matching\nsome text\n## M-BOM\nBL-01 CP-01\n'
+    const r = runPostRunCheck('product-sourcing-mbom', { task, upload: input, files: { 'result.md': enc(result) } })
+    expect(r.check?.status).toBe('not-checked')
+    expect(r.check?.summary).toBe('no Per-line rows table in the output, nothing checked (Headings in result.md: ## Matching; ## M-BOM)')
+    expect(dec(r.files.find((f) => f.name === 'sourcing-match-check.md')!.bytes)).toContain('Headings in result.md: ## Matching; ## M-BOM.')
+  })
+
+  it('an M-BOM draft written as CSV is a difference to fix, not "not checked"', () => {
+    const { task, input, key } = sampleOf('product-sourcing-mbom')
+    const bad = key.replace(/## M-BOM draft\n[\s\S]*?\n\n/, '## M-BOM draft\nBL-01,CP-01,SynSupplier A,120,m,m\n\n')
+    const r = runPostRunCheck('product-sourcing-mbom', { task, upload: input, files: { 'result.md': enc(bad) } })
+    expect(r.check?.status).toBe('differences')
+    expect(r.check?.summary).toBe('1 mismatch with the sourcing-match helper (details in sourcing-match-check.md)')
+  })
+})

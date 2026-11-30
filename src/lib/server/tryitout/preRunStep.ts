@@ -5,10 +5,12 @@
 // alike (docs/tryitout-post-run-check.md, "Tool step before the run"). It rewrites the agent's input with deterministic
 // own code (no model call), so the model copies a tool's answer instead of working it out: for ifc-ebom-compiler the
 // four decision columns, for scope-rule-drafter the values and, per note, its exclusion wording and named values (the
-// notes are the task text, so the step gets the task too). A step that cannot read the input, or throws, leaves the input unchanged and never fails the job.
+// notes are the task text, so the step gets the task too), for product-sourcing-mbom the matching stages and the
+// per-line decisions. A step that cannot read the input, or throws, leaves the input unchanged and never fails the job.
 
 import { prepareEbomUpload, type PreparedUpload } from '$lib/ebom/prepare'
 import { prepareRuleUpload } from '$lib/rules/ruleCheck'
+import { prepareSourcingUpload } from '$lib/sourcing/mbomCheck'
 import { pushEvent } from '../tryItOutJobs'
 import { logDetail } from './redact'
 
@@ -18,6 +20,7 @@ export type PreRunStep = (input: string, task?: string) => PreparedUpload | null
 export const PRE_RUN_STEPS: ReadonlyMap<string, PreRunStep> = new Map<string, PreRunStep>([
   ['ifc-ebom-compiler', (input) => prepareEbomUpload(input)],
   ['scope-rule-drafter', prepareRuleUpload],
+  ['product-sourcing-mbom', (input) => prepareSourcingUpload(input)],
 ])
 
 /** The input as the agent gets it, plus one feed line; the input unchanged when the agent has no step. Never throws. */

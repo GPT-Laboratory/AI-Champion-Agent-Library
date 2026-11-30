@@ -124,6 +124,7 @@
   onLlmChange={updateLlm}
   onMaturityChange={updateMaturity}
   onClear={clearFilters}
+  pipelinesHref="/pipelines"
   {...'kinds' in data ? { kinds: data.kinds, selectedKind, onKindChange: updateKind } : {}}
 />
 

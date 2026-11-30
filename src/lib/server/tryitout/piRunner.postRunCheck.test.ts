@@ -138,6 +138,18 @@ describe('post-run check, container path', () => {
     expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
   })
 
+  it('product-sourcing-mbom: the tool step writes the matching stages and line decisions into the staged upload', async () => {
+    const dir = 'data/tryitout-prompts/product-sourcing-mbom'
+    const r = await run('product-sourcing-mbom', readFileSync(`${dir}/sample-ebom-catalog.txt`, 'utf8'), readFileSync(`${dir}/example-result.md`, 'utf8'))
+    expect(r.staged!.upload).toContain('\n## MATCHING STAGES\n')
+    expect(r.staged!.upload).toContain('| BL-03 | Expansion vessel | CP-05 | CP-05 (any size) | none (steel wanted) | no-match |')
+    expect(r.staged!.upload).toContain('\n## LINE DECISIONS\n')
+    const step = r.events.indexOf('tool step: 6 E-BOM lines matched against 6 catalog rows (3 matched, 1 ambiguous, 2 no-match)')
+    expect(step).toBeGreaterThan(-1)
+    expect(step).toBeLessThan(r.events.indexOf('starting pi…'))
+    expect(r.events.some((e) => e.startsWith('helper check: every checked cell matches the sourcing-match helper'))).toBe(true)
+  })
+
   it('other agents: the upload is staged byte for byte, with no tool step', async () => {
     const r = await run('demo-rfi-triage', 'RFI text\r\nwith CRLF', 'triage result')
     expect(r.staged!.upload).toBe('RFI text\r\nwith CRLF')
