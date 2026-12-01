@@ -100,6 +100,14 @@
           >
             Download skill (.zip)
           </a>
+          <a
+            href={`/agents/${agent.slug}/agent-card.json`}
+            download
+            data-sveltekit-reload
+            class="inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:underline"
+          >
+            Download A2A agent card (template, .json)
+          </a>
         {/if}
 
         {#if agent.tryItOutMode === 'external' && agent.tryItOutUrl}

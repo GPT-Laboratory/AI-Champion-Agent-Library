@@ -10,6 +10,7 @@ agent that reads files (Claude Code, Pi, ...):
 <slug>/scripts/<helper>.mjs  the agent's deterministic helper (agents with one), one file, plain `node` 18+
 <slug>/README.md             what the files are and what to run before and after the skill
 <slug>/LICENSE-DDC.txt       the DDC MIT licence, for skills that adapt a DDC skill
+<slug>/agent-card.json       an A2A Agent Card template (protocol 1.0) for hosting the skill (docs/a2a-agent-card.md)
 ```
 
 ## Why the helpers are included

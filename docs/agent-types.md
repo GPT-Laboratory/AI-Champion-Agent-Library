@@ -161,6 +161,11 @@ Runnable-ness legend (see the [capability matrix](agent-capability-matrix.md)): 
 
 ### 3.12 A2A (Agent2Agent protocol) (MEDIUM, partly read)
 
+> Update 2026-12-01: A2A 1.0.0 is released. The AgentCard fields were checked against the normative
+> `specification/a2a.proto`. The 0.3 top-level `url`, `preferredTransport` and `protocolVersion` are replaced by
+> `supportedInterfaces[]` (`url`, `protocolBinding`, `protocolVersion`). The card is published at
+> `/.well-known/agent-card.json`. The library exports a card template per agent: see `docs/a2a-agent-card.md`.
+
 - An Agent Card is JSON metadata published by an A2A server: identity, capabilities (`streaming`, `pushNotifications`, `extendedAgentCard`), skills (AgentSkill), interfaces (AgentInterface), provider, security schemes, optional signature. The latest spec is 1.0.0 (earlier 0.3.0, 0.2.6, 0.1.0); there is an `A2A-Version` header.
 - Unverified: the exact field tables and the well-known path were not read (the specification page was truncated; only the first ~100k characters were read).
 - A2A is a wire protocol for talking to a remote agent, so it is the natural `external` type: a catalog entry is an Agent Card plus an endpoint. Oracle `A2AAgent` references it. Treat as `kind: external-agent`.
