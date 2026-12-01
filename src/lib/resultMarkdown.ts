@@ -1,8 +1,9 @@
 // Reads the text an agent writes (result.md) or reads (the sample upload) into a small block tree, so the page can
 // show tables as tables (src/lib/components/ResultView.svelte) and offer them as a spreadsheet (src/lib/xlsx.ts).
-// Client-safe, no I/O. Only the subset the agents use is read: headings, pipe tables, lists, fenced code and plain
-// lines; in an input also `# ` notes, `key: value` lines, CSV blocks and pipe blocks without outer pipes. The tree
-// holds plain strings only; nothing is ever turned into HTML.
+// Client-safe, no I/O. Only the subset the agents use is read: headings, pipe tables (also without the outer pipes),
+// check lines (`S-01 key=value key=value | key=value ...`, one table column per key), lists, fenced code and plain
+// lines; in an input also `# ` notes, `key: value` lines and CSV blocks. The tree holds plain strings only; nothing is
+// ever turned into HTML.
 
 export type Inline = { t: 'text' | 'code' | 'strong'; v: string }
 
@@ -103,6 +104,29 @@ function rectangular(header: string[], rows: string[][]): { header: string[]; ro
 const isCsvLine = (l: string): boolean => l.includes(',') && !l.trim().startsWith('#') && !l.trim().startsWith('|')
 const isBarLine = (l: string): boolean => / \| /.test(l) && !l.trim().startsWith('|') && !l.trim().startsWith('#')
 
+/**
+ * A check line as the skills' "write this first" steps print them, e.g.
+ * `S-01 key=body_material test=eq req=brass - | cs_line="body_material: brass" cs_val=brass | flag=Y | verdict=compliant`:
+ * an id, then at least two `key=value` pairs (a value runs to the next ` key=` or `|`; quotes are dropped). A leading
+ * list mark or backtick is ignored. Null for any other line.
+ */
+export function checkLine(line: string): { id: string; pairs: [string, string][] } | null {
+  const t = line.trim().replace(/^[-*]\s+/, '').replace(/^`|`$/g, '')
+  const m = /^([A-Za-z][A-Za-z0-9_.:/-]*\d[A-Za-z0-9_.:/-]*)\s+(.*)$/.exec(t)
+  if (!m || !/^[a-z_][a-z0-9_]*=/.test(m[2])) return null
+  const pairs: [string, string][] = []
+  for (const seg of splitPipeRow(m[2], false)) {
+    const keys = [...seg.matchAll(/(?:^|\s)([a-z_][a-z0-9_]*)=/g)]
+    if (keys.length === 0) return null
+    keys.forEach((k, j) => {
+      const start = k.index! + k[0].length
+      const end = j + 1 < keys.length ? keys[j + 1].index! : seg.length
+      pairs.push([k[1], seg.slice(start, end).trim().replace(/^"(.*)"$/, '$1')])
+    })
+  }
+  return pairs.length >= 2 ? { id: m[1], pairs } : null
+}
+
 /** Parses agent or input text into blocks. Never throws. */
 export function parseDocument(text: string, mode: ParseMode = 'result'): Block[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
@@ -165,6 +189,29 @@ export function parseDocument(text: string, mode: ParseMode = 'result'): Block[]
       continue
     }
 
+    if (mode === 'result' && checkLine(line)) {
+      const parsed: { id: string; pairs: [string, string][] }[] = []
+      for (let c = checkLine(lines[i] ?? ''); i < lines.length && c; c = checkLine(lines[i] ?? '')) {
+        parsed.push(c)
+        i++
+      }
+      const keys: string[] = []
+      for (const c of parsed) for (const [k] of c.pairs) if (!keys.includes(k)) keys.push(k)
+      pushTable(['id', ...keys], parsed.map((c) => [c.id, ...keys.map((k) => c.pairs.find(([x]) => x === k)?.[1] ?? '')]))
+      continue
+    }
+    // A table without the outer pipes: in a result, two or more lines with the same number of cells.
+    if (mode === 'result' && isBarLine(line) && i + 1 < lines.length && isBarLine(lines[i + 1])) {
+      const width = splitPipeRow(line, false).length
+      const rows: string[][] = []
+      while (i < lines.length && isBarLine(lines[i]) && splitPipeRow(lines[i], false).length === width) {
+        const cells = splitPipeRow(lines[i++], false)
+        if (!cells.every((c) => SEPARATOR_CELL.test(c))) rows.push(cells)
+      }
+      if (rows.length >= 2) pushTable(rows[0], rows.slice(1))
+      else para.push(...rows.map((r) => parseInline(r.join(' | '))))
+      continue
+    }
     if (mode === 'input' && isBarLine(line) && i + 1 < lines.length && isBarLine(lines[i + 1])) {
       const rows: string[][] = []
       while (i < lines.length && isBarLine(lines[i])) rows.push(splitPipeRow(lines[i++], false))
@@ -213,10 +260,10 @@ export const hasTable = (blocks: Block[]): boolean => blocks.some((b) => b.kind 
 
 export type Tone = 'good' | 'warn' | 'bad' | 'muted'
 
-const GOOD = /^(ok|bill|billed|pass|passed|match|matched|agree|agrees|active|complete|completed|closed|delivered|on-time|ordered|in-stock|verified)$|-ok$/
-const BAD = /(missing|expired|overdue|fail|failed|failure|mismatch|inconsistent|incomplete|no-match|bad[-_]data|invalid|rejected|not-found)/
-const WARN = /(review|soon|ambiguous|unsettled|estimate|pending|partial|warning|at-risk|delayed|late|short|unverified|open)/
-const MUTED = /^(exclude|excluded|skip|skipped|n\/a|none)$/
+const GOOD = /^(ok|bill|billed|pass|passed|match|matched|agree|agrees|active|complete|completed|closed|delivered|on-time|ordered|in-stock|verified|compliant|consistent|approved|accepted)$|-ok$/
+const BAD = /(missing|expired|overdue|fail|failed|failure|mismatch|inconsistent|incomplete|no-match|bad[-_]data|invalid|rejected|not-found|deviation|unexplained|unsigned|no-response|not-in-|^no-(form|responsible|epd)$|^critical$|^high$)/
+const WARN = /(review|soon|ambiguous|unsettled|estimate|pending|partial|warning|at-risk|delayed|late|short|unverified|open|not-stated|unknown|multi-|progress|not[-_]started|^medium$)/
+const MUTED = /^(exclude|excluded|skip|skipped|n\/a|none|low)$/
 
 /**
  * A colour hint for a short status word in a table cell (bill, review, expired, register-ok ...), or null for
