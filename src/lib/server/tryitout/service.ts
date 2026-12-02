@@ -166,7 +166,7 @@ export function createTryItOutService(opts: {
   const admitSession = (sessionKey: string, clientKey: string | undefined): boolean => {
     if (!sessionKey.startsWith('anon:')) return true
     if (leases.snapshot().some((l) => l.sessionKey === sessionKey)) return true
-    return limiter.tryAdmit(clientKey ?? 'unknown')
+    return limiter.tryAdmit(clientKey ?? 'unknown', sessionKey)
   }
   return { config, runtime, leases, instanceId, admitSession, verifyNetwork }
 }
