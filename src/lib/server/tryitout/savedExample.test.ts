@@ -24,9 +24,9 @@ describe('savedExampleFor', () => {
     expect(await savedExampleFor('ifc-ebom-compiler', `${ifc.task} please`, ifc.file)).toBeNull()
     expect(await savedExampleFor('ifc-ebom-compiler', ifc.task, ifc.file!.replace('E-01,', 'E-1,'))).toBeNull()
     expect(await savedExampleFor('ifc-ebom-compiler', ifc.task, null)).toBeNull()
-    const cut = example('cut-sheet-qa')
-    expect(cut.result).toBeNull()
-    expect(await savedExampleFor('cut-sheet-qa', cut.task, cut.file)).toBeNull()
+    const punch = example('punch-list-closure-check')
+    expect(punch.result).toBeNull()
+    expect(await savedExampleFor('punch-list-closure-check', punch.task, punch.file)).toBeNull()
     expect(await savedExampleFor('no-such-agent', 'x', null)).toBeNull()
   })
   it('the rule agent: its notes are the task, so changing one note runs the model', async () => {

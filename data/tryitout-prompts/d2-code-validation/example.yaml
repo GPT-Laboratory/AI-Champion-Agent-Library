@@ -2,3 +2,7 @@
 # The task is the one of the agent's latest live-run plan (28-01); the file is the agent's synthetic sample.
 task: Check the design extract against each requirement row and draft the verdicts
 file: sample-ventilation-requirements.txt
+result: example-result.md
+# example-result.md is written by the d2-check helper (npx tsx scripts/d2-check.ts <sample>) and checked by
+# scripts/ddc-alignment.d2-code-validation.test.ts.
+result_label: Expected result for the example input, written by the d2-check helper from the skill's rules. Not a model run.

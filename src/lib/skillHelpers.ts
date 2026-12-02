@@ -101,6 +101,20 @@ export const SKILL_HELPERS: Readonly<Record<string, SkillHelper>> = {
     },
     after: { command: check('sourcing-match', 'upload.txt'), what: 'Checks the matching stages, the per-line rows, the M-BOM draft and the open items cell by cell against the skill\'s matching rules; without result.md it prints the reference result.' },
   },
+  'cut-sheet-qa': {
+    helper: 'cut-sheet-check',
+    after: {
+      command: check('cut-sheet-check', 'upload.txt'),
+      what: 'Works out every requirement check, row and open item from the cut sheet and the specification excerpt with the skill\'s rules and checks the result line by line (exit 0: everything matches); without result.md it prints the expected result.',
+    },
+  },
+  'd2-code-validation': {
+    helper: 'd2-check',
+    after: {
+      command: check('d2-check', 'upload.txt'),
+      what: 'Works out every requirement check, row and open item from the design extract and the requirement rows with the skill\'s rules and checks the result line by line (exit 0: everything matches); without result.md it prints the expected result.',
+    },
+  },
 }
 
 /** Every helper CLI to bundle, once each. */
