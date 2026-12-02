@@ -74,7 +74,8 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url, getC
   }
   if (!admitted) error(429, 'too many new sessions from this client, try again later')
 
-  const job = createJob(agentId, task, file, key)
+  // `model=always`: no saved-example shortcut (src/lib/server/tryitout/savedExample.ts); the live-run harness sends it.
+  const job = createJob(agentId, task, file, key, { modelAlways: form.get('model') === 'always' })
   // Captured immediately after creation — createJob always sets 'queued'.
   // `runJob`, invoked below, flips the store's status to 'running'
   // synchronously (before its first `await`), so `job.status` read AFTER

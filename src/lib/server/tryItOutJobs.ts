@@ -35,6 +35,9 @@ export interface JobRecord {
   // Result of the optional post-run tool check (src/lib/server/tryitout/postRunCheck.ts); served only by
   // GET /api/tryitout/jobs/:id/check, never by GET status. Absent when the agent has no check.
   check?: JobCheck
+  // True when the job must reach the model even if its input is the agent's example unchanged (form field
+  // `model=always`, used by the live-run harness); server-side only.
+  modelAlways?: boolean
 }
 
 // Module-level singleton — every importer of this file gets this same Map
@@ -94,6 +97,7 @@ export function createJob(
   task: string,
   file: File | null,
   sessionKey: string | null = null,
+  opts: { modelAlways?: boolean } = {},
 ): JobRecord {
   const jobId = randomUUID() // RESEARCH.md "Don't Hand-Roll" — never a hand-rolled random id
   const record: JobRecord = {
@@ -106,6 +110,7 @@ export function createJob(
     error: null,
     createdAt: Date.now(),
     sessionKey,
+    ...(opts.modelAlways ? { modelAlways: true } : {}),
   }
   jobs.set(jobId, record)
   return record

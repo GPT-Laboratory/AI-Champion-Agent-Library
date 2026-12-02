@@ -21,6 +21,7 @@ import {
 import { loadPromptFor, composePrompt } from './tryItOutPrompts'
 import { MODEL, modelParams } from './tryItOutModel'
 import { zipOutputDir } from './tryitout/artifact'
+import { SAVED_EXAMPLE_EVENT, savedExampleFor, shortcutEnabled } from './tryitout/savedExample'
 import { applyPostRunCheck } from './tryitout/postRunCheck'
 import { applyPreRunStep } from './tryitout/preRunStep'
 import { runJobInContainer } from './tryitout/piRunner'
@@ -53,6 +54,9 @@ export async function runJob(jobId: string): Promise<void> {
 
   setStatus(jobId, 'running')
 
+  // The agent's example, unchanged: its saved result, no model call (docs/tryitout-saved-example.md).
+  if (await runSavedExampleJob(jobId)) return
+
   try {
     await runJobInContainer(jobId)
   } catch (err) {
@@ -62,6 +66,34 @@ export async function runJob(jobId: string): Promise<void> {
       // WR-04: nothing above may strand the job in `running`.
       failJob(jobId, inner)
     }
+  }
+}
+
+/**
+ * Answers the job from the agent's saved example result when its task and file are the example unchanged: writes
+ * result.md, runs the agent's post-run check on it, zips the output and ends the job as succeeded. False (nothing
+ * done) when the job is not the example, asked for the model, or the shortcut is off or fails; the job then runs
+ * as usual.
+ */
+export async function runSavedExampleJob(jobId: string): Promise<boolean> {
+  const job = getJob(jobId)
+  if (!job || job.modelAlways || !shortcutEnabled()) return false
+  try {
+    const upload = job.fileName !== null ? await readFile(inputFilePath(jobId), 'utf-8') : null
+    const saved = await savedExampleFor(job.agentId, job.task, upload)
+    if (!saved) return false
+    pushEvent(jobId, SAVED_EXAMPLE_EVENT)
+    await mkdir(outputDir(jobId), { recursive: true })
+    await writeFile(join(outputDir(jobId), 'result.md'), saved.text, 'utf-8')
+    const extra = applyPostRunCheck(jobId, job.agentId, { task: job.task, upload, files: { 'result.md': new TextEncoder().encode(saved.text) } })
+    for (const f of extra) await writeFile(join(outputDir(jobId), f.name), f.bytes)
+    await zipOutputDir(jobId)
+    pushEvent(jobId, 'agent settled (clean exit)')
+    setStatus(jobId, 'succeeded')
+    return true
+  } catch (err) {
+    logDetail(`saved-example shortcut for job ${jobId} failed, running the agent instead:`, err)
+    return false
   }
 }
 
