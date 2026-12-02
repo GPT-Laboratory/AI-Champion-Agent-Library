@@ -94,3 +94,49 @@ export function rfiUpload(text: string): { text: string; problems: string[] } {
   if (r.problems.length) return { text: '', problems: r.problems.map((p) => `The findings cannot be read: ${p}`) }
   return { text: [RFI_INPUT_LABEL, FINDINGS_HEADER, ...r.rows.map((x) => COLS.map((k) => x[k]).join(' | ')), ''].join('\n'), problems: [] }
 }
+
+/** One difference between the tool's findings and the edited table: a changed cell, a deleted or an added finding. */
+export interface FindingChange {
+  finding_id: string
+  column: string
+  tool: string
+  yours: string
+}
+
+/** What the visitor changed at the gate, in the tool's order (added findings last). */
+export function findingsChanges(tool: Finding[], edited: FindingRow[]): FindingChange[] {
+  const toolRows = readFindings(findingsTable(tool)).rows
+  const byId = new Map(edited.map((r) => [r.finding_id, r]))
+  const out: FindingChange[] = []
+  for (const t of toolRows) {
+    const e = byId.get(t.finding_id)
+    if (!e) {
+      out.push({ finding_id: t.finding_id, column: '(whole row)', tool: 'listed', yours: 'deleted' })
+      continue
+    }
+    for (const c of COLS.slice(1)) if (e[c] !== t[c]) out.push({ finding_id: t.finding_id, column: c, tool: t[c], yours: e[c] })
+  }
+  const toolIds = new Set(toolRows.map((t) => t.finding_id))
+  for (const e of edited) if (!toolIds.has(e.finding_id)) out.push({ finding_id: e.finding_id, column: '(whole row)', tool: 'not a tool finding', yours: 'added' })
+  return out
+}
+
+/**
+ * The gate's view, worked out again on every edit: the findings as they will be handed over (the edited table), what
+ * was changed against the tool's findings, and the tool's pattern groups.
+ */
+export function findingsView(f: ClashFindings, editedText: string): string {
+  const r = readFindings(editedText)
+  const out = ['## Findings as they will be handed over']
+  if (r.problems.length) out.push(`The edited table cannot be read: ${r.problems.join('; ')}.`)
+  else out.push(FINDINGS_HEADER, ...r.rows.map((x) => COLS.map((k) => x[k]).join(' | ')))
+  out.push('', '## Changed at this gate')
+  const changes = r.problems.length ? [] : findingsChanges(f.findings, r.rows)
+  if (r.problems.length) out.push('Not shown while the edited table cannot be read.')
+  else if (changes.length === 0) out.push('Nothing yet: these are the findings as the clash-patterns tool wrote them.')
+  else out.push('finding_id | column | tool | yours', ...changes.map((c) => `${c.finding_id} | ${c.column} | ${c.tool || '(empty)'} | ${c.yours || '(empty)'}`))
+  out.push('', '## Pattern groups (the clash-patterns tool)', 'pattern | clash_ids | shared_element | priority | suggested_resolution')
+  if (f.groups.length === 0) out.push('none')
+  for (const g of f.groups) out.push(`${g.pattern} | ${g.clash_ids.join(', ')} | ${g.shared_element} | ${g.priority} | ${g.suggested_resolution}`)
+  return out.join('\n')
+}

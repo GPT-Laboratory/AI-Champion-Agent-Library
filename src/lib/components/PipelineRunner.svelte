@@ -222,6 +222,11 @@
   }
 
   $effect(() => () => unsubscribe?.())
+
+  // A view marked `open` starts open; after that the visitor's own open/close is kept while the view follows the edits.
+  function openAtFirst(node: HTMLDetailsElement, open: boolean | undefined) {
+    if (open) node.open = true
+  }
 </script>
 
 {#snippet messages(m: Messages, testid: string)}
@@ -324,8 +329,8 @@
       {#each h.fields as f (f.id)}
         {@render field(f, ctx, v, false, (id, value) => (values[g] = setField(h.fields, ctx, values[g], id, value)))}
       {/each}
-      {#each gateBuilt.views ?? [] as view}
-        <details class="mt-2">
+      {#each gateBuilt.views ?? [] as view (view.label)}
+        <details class="mt-2" use:openAtFirst={view.open}>
           <summary class="cursor-pointer text-sm font-medium text-indigo-600">{view.label}</summary>
           <ResultView text={view.text} mode="input" label={view.label.replace(/^View /, '')} />
         </details>
