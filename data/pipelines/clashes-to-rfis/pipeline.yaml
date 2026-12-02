@@ -1,0 +1,18 @@
+# Pipeline "Clashes to RFIs" (docs/pipelines.md). Read by src/lib/server/pipelines.ts and run on the page
+# /pipelines/clashes-to-rfis: each step is an ordinary Try It Out job of the named agent, and the hand-over between them
+# is a deterministic tool (clash-findings-for-rfis in src/lib/pipeline/handovers.ts). The clash report and each agent's
+# task are the agents' own Try It Out examples (data/tryitout-prompts/<slug>/example.yaml); no data files are needed.
+title: Clashes to RFIs
+summary: >-
+  Start from the clash report of a coordination run and follow it through two agents: Clash Prioritization ranks every
+  clash and proposes who resolves it, a tool groups the open clashes that share an element into findings, and RFI
+  Generation drafts one RFI per finding. You review the findings, and write the questions and owners the tool could
+  not, before the RFIs are drafted.
+task_hint: The clash report is the attached file; the task only tells the agent what to do with it.
+# Agents in order, with a hand-over (src/lib/pipeline/handovers.ts) between each pair (docs/adding-a-pipeline.md).
+steps:
+  - agent: clash-prioritization
+    label: "model: rank each clash, checked against the skill's rules by a tool"
+  - handover: clash-findings-for-rfis
+  - agent: rfi-generation-from-findings
+    label: "model: one RFI draft per finding"

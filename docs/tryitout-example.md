@@ -46,6 +46,9 @@ File names are bare names in the same folder. Each file is capped at 200 KB, the
 
 Agents without `example.yaml` get the panel as before.
 
+Running the example unchanged costs no tokens: the job is answered from the saved result (agents that have one;
+see [tryitout-saved-example.md](tryitout-saved-example.md)).
+
 ## The result of a run
 
 After a run succeeds, the panel shows its result on the page under "Result", next to "Download results" (which stays). This holds for every runnable agent, with or without an example.

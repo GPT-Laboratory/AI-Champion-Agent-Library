@@ -300,6 +300,8 @@ export async function runJob(opts: Opts, deps: RunDeps = {}): Promise<number> {
     const form = new FormData()
     form.set('agentId', opts.agent)
     form.set('task', opts.task)
+    // A counted live run must reach the model, also on the unchanged example (no saved-example shortcut).
+    form.set('model', 'always')
     if (opts.file && fileBytes) form.set('file', new Blob([new Uint8Array(fileBytes)]), basename(opts.file))
     const post = await tfetch(`${opts.baseUrl}/api/tryitout/jobs`, { method: 'POST', body: form, headers: headers() })
     const sc = post.headers.getSetCookie?.() ?? []

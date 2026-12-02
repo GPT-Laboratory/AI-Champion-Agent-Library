@@ -28,6 +28,10 @@
   const taskRows = untrack(() => Math.min(10, Math.max(3, (example?.task ?? '').split('\n').length + 1)))
   let file = $state<File | null>(exampleFile())
   let usingExampleFile = $state(untrack(() => example?.file != null))
+  // The server answers the unchanged example from its saved result (src/lib/server/tryitout/savedExample.ts).
+  let unchangedExample = $derived(
+    example?.result != null && task.trim() === example.task.trim() && (example.file ? usingExampleFile : file === null),
+  )
   let fileInputEl: HTMLInputElement | null = $state(null)
 
   // Hand-over (src/lib/handoff.ts): this agent's result can go on to another agent; or this panel received one.
@@ -281,6 +285,11 @@
   >
     {inFlight ? 'Running…' : 'Run'}
   </button>
+  {#if unchangedExample}
+    <p class="mt-2 text-xs text-gray-600" data-testid="tryitout-saved-note">
+      Unchanged example: running it shows the saved result and its tool check, without a model call. Change the task or the file to run the agent.
+    </p>
+  {/if}
 
   {#if example?.result}
     <details class="mt-4">

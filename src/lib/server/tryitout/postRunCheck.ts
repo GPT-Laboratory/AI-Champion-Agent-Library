@@ -19,6 +19,9 @@ import { runCli as carbonCli } from '$lib/carbon/resultCheck'
 import { runCli as qtoCli } from '$lib/qto/resultCheck'
 import { checkRuleResult, dryRunSummary, runCli as ruleCli } from '$lib/rules/ruleCheck'
 import { checkSourcingResult, sourcingMismatchReport, sourcingSummary, runCli as sourcingCli } from '$lib/sourcing/mbomCheck'
+import { mismatchReport, verdictSummary } from '$lib/checks/engine'
+import { runCli as cutSheetCli } from '$lib/checks/cutSheet'
+import { runCli as d2Cli } from '$lib/checks/d2'
 import { parseDocument } from '$lib/resultMarkdown'
 import { cellValue, xlsxBytes, type Sheet } from '$lib/xlsx'
 import type { CheckStatus, JobCheck } from '$lib/tryItOutCheck'
@@ -325,6 +328,27 @@ export const HELPER_CHECKS: ReadonlyArray<[string, HelperCheckSpec]> = [
       runCli: (input, result) => sourcingCli(input, result),
       matchSummary: (input, result) => sourcingSummary(checkSourcingResult(input, result).results),
       mismatchReport: (input, result) => sourcingMismatchReport(checkSourcingResult(input, result)),
+    },
+  ],
+  // The check-line agents on the shared engine (src/lib/checks, docs/check-engine.md).
+  [
+    'cut-sheet-qa',
+    {
+      helper: 'cut-sheet-check',
+      section: 'Requirement rows',
+      runCli: (input, result) => cutSheetCli(input, result),
+      matchSummary: (input, result) => verdictSummary('cut-sheet-check', cutSheetCli(input, result).records),
+      mismatchReport: (input, result) => mismatchReport(cutSheetCli(input, result)),
+    },
+  ],
+  [
+    'd2-code-validation',
+    {
+      helper: 'd2-check',
+      section: 'Requirement rows',
+      runCli: (input, result) => d2Cli(input, result),
+      matchSummary: (input, result) => verdictSummary('d2-check', d2Cli(input, result).records),
+      mismatchReport: (input, result) => mismatchReport(d2Cli(input, result)),
     },
   ],
 ]

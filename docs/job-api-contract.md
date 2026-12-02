@@ -57,7 +57,8 @@ allowed but not required.
 
 ## Real backend endpoints (target the mock emulates)
 
-- `POST /jobs` — multipart `agentId`, `task`, optional `file` → `{ jobId, status: 'queued' }`
+- `POST /jobs` — multipart `agentId`, `task`, optional `file` → `{ jobId, status: 'queued' }`. Optional `model=always`
+  (server-side addition, client API unchanged): no saved-example shortcut, see `docs/tryitout-saved-example.md`
 - Progress, one of:
   - poll: `GET /jobs/:id` → `JobUpdate`
   - stream: `GET /jobs/:id/events` (SSE) emitting `JobEvent` objects

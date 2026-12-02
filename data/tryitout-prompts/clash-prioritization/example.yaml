@@ -2,3 +2,7 @@
 # The task is the one of the agent's latest live-run plan (32-01); the file is the agent's synthetic sample.
 task: Prioritise the clashes in the attached report
 file: sample-clash-report.txt
+# The answer key: the per-clash rows src/lib/clash/clashClassify.ts works out by the skill's rules
+# (scripts/clash-classify.test.ts keeps it, the skill and the tool in step). The unchanged example is answered from it.
+result: example-result.md
+result_label: Expected result for the example clash report, worked out by the clash-classify tool from the skill's rules. Not a model run.

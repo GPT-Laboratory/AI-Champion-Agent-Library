@@ -2,3 +2,7 @@
 # The task is the one of the agent's latest live-run plan (27-01); the file is the agent's synthetic sample.
 task: Check the cut sheet against each specification requirement and draft the verdicts
 file: sample-cutsheet-spec.txt
+result: example-result.md
+# example-result.md is written by the cut-sheet-check helper (npx tsx scripts/cut-sheet-check.ts <sample>) and checked by
+# scripts/ddc-alignment.cut-sheet-qa.test.ts.
+result_label: Expected result for the example input, written by the cut-sheet-check helper from the skill's rules. Not a model run.
