@@ -21,6 +21,9 @@ import {
   type RowsSource,
   type SourcingHandOver,
 } from './rulesToMbom'
+import { clashFindings, findingsTable, readFindings, rfiUpload, toComplete, type ClashRowsSource } from './clashesToRfis'
+import { differingClashes } from '../clash/clashClassify'
+import { formatReport, parseClashCsv } from '../clash/clashPatterns'
 
 /** What a hand-over sees: the pipeline's data, the start fields, the step just run and the pipeline's data files. */
 export interface GateContext {
@@ -288,5 +291,85 @@ export const ebomLinesForSourcing: HandOver = {
   },
 }
 
+// ------------------------------------------------------------------ clashes-to-rfis: findings for the RFI agent
+
+const clashDiff = (ctx: GateContext): string[] | null => {
+  try {
+    return differingClashes(parseClashCsv(ctx.prev.input), ctx.prev.result)
+  } catch {
+    return null
+  }
+}
+const clashSource = (v: Values): ClashRowsSource => (v['clash-rows'] as ClashRowsSource) ?? 'tool'
+
+/** Clash Prioritization -> RFI Generation: the per-clash rows (the tool's by default) grouped into findings. */
+export const clashFindingsForRfis: HandOver = {
+  id: 'clash-findings-for-rfis',
+  title: 'Tool: clash findings for the RFIs',
+  from: 'clash-prioritization',
+  to: 'rfi-generation-from-findings',
+  notes: (ctx) => {
+    const d = clashDiff(ctx)
+    return d !== null && d.length === 0 ? { info: ['The agent’s per-clash rows match the tool’s on every clash.'] } : {}
+  },
+  fields: [
+    {
+      id: 'clash-rows',
+      kind: 'choice',
+      show: (ctx) => {
+        const d = clashDiff(ctx)
+        return d === null || d.length > 0
+      },
+      label: (ctx) => {
+        const d = clashDiff(ctx)
+        return d === null
+          ? 'The agent’s per-clash rows cannot be read (one row per clash, in report order).'
+          : `The agent’s per-clash rows differ from the tool’s on ${plural(d.length, 'clash', 'clashes')} (${d.join(', ')}): status, priority, resolution type or responsible discipline.`
+      },
+      options: [
+        { value: 'tool', label: 'Use the tool’s rows (recommended)' },
+        { value: 'agent', label: 'Use the agent’s rows as they are' },
+      ],
+      initial: () => 'tool',
+    },
+    {
+      id: 'findings',
+      kind: 'text',
+      show: (ctx, v) => clashFindings(ctx.prev.input, ctx.prev.result, clashSource(v)).problems.length === 0,
+      label: () =>
+        'Findings for the RFI agent, one per line. Write the open questions and owners where the tool could not; edit or delete rows. Changing the choice above resets this table.',
+      initial: (ctx, v) => {
+        const f = clashFindings(ctx.prev.input, ctx.prev.result, clashSource(v))
+        return f.problems.length ? '' : findingsTable(f.findings)
+      },
+      messages: (ctx, v) => {
+        const f = clashFindings(ctx.prev.input, ctx.prev.result, clashSource(v))
+        if (f.problems.length) return {}
+        const open = f.findings.flatMap((x) => x.clash_ids)
+        const closed = f.rows.filter((r) => !open.includes(r.clash_id)).map((r) => r.clash_id)
+        const findingOf = (ids: string[]) => f.findings.find((x) => x.clash_ids.join() === ids.join())?.finding_id ?? '?'
+        return {
+          info: [
+            `The clash-patterns tool grouped the ${plural(open.length, 'open clash', 'open clashes')} of the ${clashSource(v) === 'agent' ? 'agent’s' : 'tool’s'} rows into ${plural(f.findings.length, 'finding')}: open clashes that share an element are one finding, with the highest priority among them.${closed.length ? ` Closed clashes are not handed over: ${closed.join(', ')}.` : ''}`,
+          ],
+          list: f.groups.map((g) => `${findingOf(g.clash_ids)}: ${g.clash_ids.join(', ')} share ${g.shared_element} (${g.priority})`),
+          warnings: toComplete(readFindings(v['findings'] ?? '').rows),
+        }
+      },
+    },
+  ],
+  build: (ctx, v) => {
+    const f = clashFindings(ctx.prev.input, ctx.prev.result, clashSource(v))
+    if (f.problems.length) return { fileName: '', text: '', problems: [`Nothing can be handed over: ${f.problems.join('; ')}`] }
+    const up = rfiUpload(v['findings'] ?? '')
+    return {
+      fileName: 'findings.txt',
+      text: up.text,
+      problems: up.problems,
+      views: [{ label: 'View the pattern groups and findings as the clash-patterns tool wrote them', text: formatReport(f.groups, f.findings) }],
+    }
+  },
+}
+
 /** Every hand-over a pipeline.yaml may name, by id. A Map, so an id such as "constructor" never reaches a prototype. */
-export const HANDOVERS: ReadonlyMap<string, HandOver> = new Map([resultAsInput, rulesIntoFacts, ebomLinesForSourcing].map((h) => [h.id, h]))
+export const HANDOVERS: ReadonlyMap<string, HandOver> = new Map([resultAsInput, rulesIntoFacts, ebomLinesForSourcing, clashFindingsForRfis].map((h) => [h.id, h]))

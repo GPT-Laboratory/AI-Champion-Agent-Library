@@ -14,14 +14,30 @@ describe('pipeline definitions', () => {
     expect(p?.steps).toEqual(['scope-rule-drafter', 'ifc-ebom-compiler', 'product-sourcing-mbom'])
     expect(p?.handovers).toEqual(['rules-into-facts', 'ebom-lines-for-sourcing'])
     expect(p?.files.map((f) => f.name)).toEqual(['designation-mapping.csv', 'catalog-excerpt.csv'])
-    expect((await listPipelines()).map((x) => x.slug)).toEqual(['rules-to-mbom'])
+    expect((await listPipelines()).map((x) => x.slug)).toEqual(['clashes-to-rfis', 'rules-to-mbom'])
     expect(await pipelinesOf('ifc-ebom-compiler')).toEqual([{ slug: 'rules-to-mbom', title: 'Plain-language rules to E-BOM to M-BOM', step: 2 }])
     expect(await pipelinesOf('qto-normalization')).toEqual([])
+  })
+
+  it('the clash pipeline: two agents, one hand-over, no data files; the example clash report is its starting data', async () => {
+    const p = await loadPipelineDef('clashes-to-rfis')
+    expect(p?.steps).toEqual(['clash-prioritization', 'rfi-generation-from-findings'])
+    expect(p?.handovers).toEqual(['clash-findings-for-rfis'])
+    expect(p?.files).toEqual([])
+    expect(await pipelinesOf('rfi-generation-from-findings')).toEqual([{ slug: 'clashes-to-rfis', title: 'Clashes to RFIs', step: 2 }])
+    const page = (await loadPipelinePage('clashes-to-rfis'))!
+    expect(page.data.name).toBe('sample-clash-report.txt')
+    expect(page.steps.map((s) => [s.slug, s.runnable])).toEqual([
+      ['clash-prioritization', true],
+      ['rfi-generation-from-findings', true],
+    ])
+    expect(page.steps[0].task).toBe('Prioritise the clashes in the attached report')
   })
 
   it('the list page: each pipeline with its steps\' agent titles; none when there are none', async () => {
     const cards = await listPipelineCards()
     expect(cards.map((c) => [c.slug, c.steps.map((s) => s.title)])).toEqual([
+      ['clashes-to-rfis', ['Clash Prioritization', 'RFI Generation from Findings']],
       ['rules-to-mbom', ['Scope Rule Drafter', 'IFC EBOM Compiler', 'Product Sourcing MBOM']],
     ])
     expect(await listPipelineCards(root)).toEqual([])

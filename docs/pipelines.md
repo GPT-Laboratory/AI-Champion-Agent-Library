@@ -3,7 +3,8 @@
 A pipeline runs several agents one after the other on one page, with a deterministic tool between each pair and a
 human approval at each hand-over. Each step is an ordinary Try It Out job (`src/lib/tryItOut.ts`, the job API is
 unchanged), so each step gets its own tool step, tool check and download, exactly as on the agent's own page.
-The runner is generic: a pipeline is a `pipeline.yaml` naming agents and the hand-over between each pair. To add one,
+The runner is generic: a pipeline is a `pipeline.yaml` naming agents and the hand-over between each pair. There are
+two: "Plain-language rules to E-BOM to M-BOM" and "Clashes to RFIs". To add one,
 see [adding-a-pipeline.md](adding-a-pipeline.md).
 
 ## Plain-language rules to E-BOM to M-BOM
@@ -37,10 +38,31 @@ work: facts written the way exports write them, which only its fact repairs make
 
 All data is synthetic. Every result is a draft for expert review.
 
+## Clashes to RFIs
+
+Page: `/pipelines/clashes-to-rfis`. Definition: `data/pipelines/clashes-to-rfis/pipeline.yaml` (no data files).
+
+| # | What happens | Who |
+|---|---|---|
+| Inputs | A clash report (CSV export of a coordination run: Clash Prioritization's example, or your own file in the same columns) and the task for step 1. | you |
+| 1 | Clash Prioritization: one row per clash with status, the four tests, the priority from the truth table, and the resolution type and responsible discipline from the pair lookup. With the example unchanged, the saved result is shown (no model call). | model |
+| Gate | The clash-classify tool (`src/lib/clash/clashClassify.ts`) works out every row by the skill's rules. If the agent's rows differ, the gate names the clashes and offers both (the tool's by default); if they cannot be read, only the tool's can be handed over. The clash-patterns tool groups the open clashes that share an element into findings, with the highest priority of the group, and leaves closed clashes out. The findings table is editable: write the open questions and owners the tool could not (the gate lists the rows still to complete), delete findings that need no RFI. Edits the RFI agent cannot read (header, eight cells, a known priority, unique ids) stop the hand-over. | tool, you |
+| 2 | RFI Generation from Findings: one RFI draft per finding, in the RFI system's template. | model |
+
+The hand-over is `clash-findings-for-rfis` in `src/lib/pipeline/handovers.ts`, built on `src/lib/pipeline/clashesToRfis.ts`
+(tested in `clashesToRfis.test.ts`, including the example report through the tool's rows and the clash-patterns
+helper into an RFI input). `scripts/clash-classify.test.ts` keeps the tool, the skill and the answer key in step: the
+same pair lookup line for line, and every worked row of the skill reproduced.
+
+The example gives four findings from eight clashes: the three clashes of supply duct SD-12 are one CRITICAL finding,
+the two of riser RS-3 one HIGH finding, CL-007 has no penetration value (its question is a note the coordinator should
+turn into a question), and the resolved CL-006 is left out. No finding has a question yet: that is the coordinator's
+part at the gate.
+
 ## Notes
 
 - The steps run in the visitor's session one after the other; on the container path each step warms its own
   container (the session's container is replaced when the agent changes), so a step can take a little longer to start.
 - There is no `kind: system` catalog entry: with `AGENT_KINDS` on, `data/agents` may only add the library's own
   MCP-server entries (`scripts/ingest.kinds.test.ts`), and the flag is off by default. The agent-page links lead here.
-- Running the pipeline needs all three agents to be runnable; otherwise the page says so and the run button is off.
+- Running a pipeline needs all its agents to be runnable; otherwise the page says so and the run button is off.

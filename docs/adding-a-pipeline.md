@@ -6,7 +6,8 @@ input, and a **gate** where the visitor reviews that input, may edit it, and app
 ordinary Try It Out job, so it gets its own tool step, tool check and download, exactly as on the agent's own page.
 The job API is unchanged and the steps run in the visitor's browser session.
 
-The existing pipeline, "Plain-language rules to E-BOM to M-BOM", is described in [pipelines.md](pipelines.md).
+The shipped pipelines, "Plain-language rules to E-BOM to M-BOM" and "Clashes to RFIs", are described in
+[pipelines.md](pipelines.md).
 
 | Piece | Where | What it does |
 |---|---|---|
@@ -23,8 +24,8 @@ When the next agent can read the previous agent's `result.md` as its input file,
 input file (`previous-result.md`). No code is needed:
 
 ```yaml
-# data/pipelines/clashes-to-rfis/pipeline.yaml
-title: Clashes to RFIs
+# data/pipelines/clashes-ranked/pipeline.yaml (a sketch)
+title: Clashes ranked, then RFIs
 summary: >-
   Rank the clashes of a coordination run, then draft an RFI for each finding that needs one. You review the ranking
   before the RFIs are drafted.
@@ -39,9 +40,10 @@ steps:
 
 `result-as-input` only works as well as the next agent reads the previous result. Here the RFI agent's skill expects a
 findings table (`finding_id | clash_ids | priority | ...`), and the clash ranking is not one. With `result-as-input`,
-the visitor would have to edit the result into that shape at the gate. A real pipeline of these two wants a hand-over
-that writes the findings table from the ranking (see [Writing a hand-over](#writing-a-hand-over)); the example below
-is that hand-over.
+the visitor would have to edit the result into that shape at the gate. The shipped pipeline of these two,
+`clashes-to-rfis`, therefore has a hand-over of its own, `clash-findings-for-rfis`, that writes the findings table from
+the ranking with the clash-patterns helper (see [Writing a hand-over](#writing-a-hand-over); the sketch there is a variant
+that also reads a contacts file).
 
 Then:
 
@@ -78,26 +80,27 @@ loads the shipped definitions, so CI fails on a broken one.
 Write a new hand-over when the next agent needs something other than the previous result as it stands: a part of
 it spliced into the pipeline's data, a join, a mapping through a data file, a check that must stop the pipeline.
 Add it to `src/lib/pipeline/handovers.ts` and to `HANDOVERS`. The pure functions it calls belong in a module of
-their own, with their own tests. `src/lib/pipeline/rulesToMbom.ts` holds the ones the shipped pipeline uses.
+their own, with their own tests. `src/lib/pipeline/rulesToMbom.ts` and `src/lib/pipeline/clashesToRfis.ts` hold the
+ones the shipped pipelines use.
 
 ```ts
 export const myHandOver: HandOver = {
-  id: 'findings-into-rfi-input',          // what pipeline.yaml names; lower case and hyphens
+  id: 'findings-with-contacts',           // what pipeline.yaml names; lower case and hyphens
   title: 'Tool: findings into the RFI input',
   from: 'clash-prioritization',           // optional: the loader refuses any other order
   to: 'rfi-generation-from-findings',
   needs: ['project-contacts.csv'],        // optional: data files it reads (ctx.files[name])
   fields: [
     {
-      id: 'findings',                     // unique across all hand-overs; the page uses #pipeline-<id>
+      id: 'findings-contacts',            // unique across all hand-overs; the page uses #pipeline-<id>
       kind: 'text',                       // a text box; or 'choice' with options
       label: () => 'Findings for the RFI agent, one per line; edit or delete lines',
       initial: (ctx) => findingsOf(ctx.prev.result).join('\n'),
-      messages: (ctx, v) => ({ warnings: unreadable(v.findings) }),
+      messages: (ctx, v) => ({ warnings: unreadable(v['findings-contacts']) }),
     },
   ],
   build: (ctx, v) => {
-    const text = rfiInput(v.findings, ctx.files['project-contacts.csv'])
+    const text = rfiInput(v['findings-contacts'], ctx.files['project-contacts.csv'])
     return text ? { fileName: 'findings.txt', text, problems: [] } : { fileName: '', text: '', problems: ['no finding to hand over'] }
   },
 }
