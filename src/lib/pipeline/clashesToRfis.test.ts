@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { clashFindings, findingsTable, readFindings, rfiUpload, toComplete } from './clashesToRfis'
+import { clashFindings, findingsChanges, findingsTable, findingsView, readFindings, rfiUpload, toComplete } from './clashesToRfis'
 import { FINDINGS_HEADER } from '../clash/clashPatterns'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
@@ -71,5 +71,36 @@ describe('the RFI input', () => {
     expect(rfiUpload(FINDINGS_HEADER).problems).toEqual(['The findings cannot be read: the findings table has no rows'])
     // Deleting a finding is the coordinator's call: the rest is handed over.
     expect(rfiUpload(table.split('\n').filter((l) => !l.startsWith('F-02')).join('\n')).text).not.toContain('F-02')
+  })
+})
+
+describe('the gate view follows the edits', () => {
+  const f = clashFindings(REPORT, '', 'tool')
+  const table = findingsTable(f.findings)
+  const edited = table
+    .replace(/^(F-01 \|.*\| )none$/m, '$1Can the beams be notched?')
+    .split('\n')
+    .filter((l) => !l.startsWith('F-04'))
+    .concat('F-05 | - | LOW | Arkkitehti | L1 | Door without rating | Arkkitehti | Which rating?')
+    .join('\n')
+
+  it('names every changed cell, deleted and added finding against the tool\'s', () => {
+    expect(findingsChanges(f.findings, readFindings(table).rows)).toEqual([])
+    expect(findingsChanges(f.findings, readFindings(edited).rows)).toEqual([
+      { finding_id: 'F-01', column: 'open_question', tool: 'none', yours: 'Can the beams be notched?' },
+      { finding_id: 'F-04', column: '(whole row)', tool: 'listed', yours: 'deleted' },
+      { finding_id: 'F-05', column: '(whole row)', tool: 'not a tool finding', yours: 'added' },
+    ])
+  })
+
+  it('shows the table as it will be handed over, the changes and the tool\'s pattern groups', () => {
+    const view = findingsView(f, edited)
+    expect(view).toContain('## Findings as they will be handed over\n' + FINDINGS_HEADER)
+    expect(view).toContain('| Can the beams be notched?')
+    expect(view.split('## Changed at this gate')[0]).not.toMatch(/^F-04 \|/m)
+    expect(view).toContain('F-01 | open_question | none | Can the beams be notched?')
+    expect(view).toContain('PAT-CL-001 | CL-001, CL-002, CL-003 | Supply duct SD-12 | CRITICAL | ROUTE_AROUND')
+    expect(findingsView(f, table)).toContain('Nothing yet: these are the findings as the clash-patterns tool wrote them.')
+    expect(findingsView(f, 'garbage')).toMatch(/The edited table cannot be read: the first line must be the header/)
   })
 })

@@ -42,6 +42,7 @@ function data(kindInfo: unknown) {
     },
     related: [],
     openTryOut: false,
+    customizationUi: true,
     ...(kindInfo ? { kindInfo } : {}),
   }
 }

@@ -21,9 +21,9 @@ import {
   type RowsSource,
   type SourcingHandOver,
 } from './rulesToMbom'
-import { clashFindings, findingsTable, readFindings, rfiUpload, toComplete, type ClashRowsSource } from './clashesToRfis'
+import { clashFindings, findingsTable, findingsView, readFindings, rfiUpload, toComplete, type ClashRowsSource } from './clashesToRfis'
 import { differingClashes } from '../clash/clashClassify'
-import { formatReport, parseClashCsv } from '../clash/clashPatterns'
+import { parseClashCsv } from '../clash/clashPatterns'
 
 /** What a hand-over sees: the pipeline's data, the start fields, the step just run and the pipeline's data files. */
 export interface GateContext {
@@ -75,8 +75,11 @@ export interface Built {
   /** '' when nothing can be handed over (then `problems` says why and the gate cannot be approved). */
   text: string
   problems: string[]
-  /** Files to view at the gate (collapsed), e.g. the next agent's input with its reference data. */
-  views?: { label: string; text: string }[]
+  /**
+   * Files to view at the gate, e.g. the next agent's input with its reference data. Collapsed unless `open`; worked out
+   * again on every edit like the rest of `build`, so a view of the edited fields follows the edits.
+   */
+  views?: { label: string; text: string; open?: boolean }[]
 }
 
 export interface HandOver {
@@ -347,7 +350,11 @@ export const clashFindingsForRfis: HandOver = {
         if (f.problems.length) return {}
         const open = f.findings.flatMap((x) => x.clash_ids)
         const closed = f.rows.filter((r) => !open.includes(r.clash_id)).map((r) => r.clash_id)
-        const findingOf = (ids: string[]) => f.findings.find((x) => x.clash_ids.join() === ids.join())?.finding_id ?? '?'
+        const kept = new Set(readFindings(v['findings'] ?? '').rows.map((r) => r.finding_id))
+        const findingOf = (ids: string[]) => {
+          const id = f.findings.find((x) => x.clash_ids.join() === ids.join())?.finding_id ?? '?'
+          return kept.has(id) ? id : `${id} (deleted here)`
+        }
         return {
           info: [
             `The clash-patterns tool grouped the ${plural(open.length, 'open clash', 'open clashes')} of the ${clashSource(v) === 'agent' ? 'agent’s' : 'tool’s'} rows into ${plural(f.findings.length, 'finding')}: open clashes that share an element are one finding, with the highest priority among them.${closed.length ? ` Closed clashes are not handed over: ${closed.join(', ')}.` : ''}`,
@@ -366,7 +373,7 @@ export const clashFindingsForRfis: HandOver = {
       fileName: 'findings.txt',
       text: up.text,
       problems: up.problems,
-      views: [{ label: 'View the pattern groups and findings as the clash-patterns tool wrote them', text: formatReport(f.groups, f.findings) }],
+      views: [{ label: 'View the findings as they will be handed over, what you changed, and the pattern groups', text: findingsView(f, v['findings'] ?? ''), open: true }],
     }
   },
 }

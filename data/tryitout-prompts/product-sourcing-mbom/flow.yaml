@@ -1,0 +1,11 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "E-BOM lines and a catalog excerpt"
+tool_before: "matches each line to catalog products by class, size and material"
+steps:
+  - "Copies the matches the tool found"
+  - "Drafts the M-BOM from the matched lines"
+  - "Lists ambiguous and unmatched lines"
+tool_check: "checks every cell of the match table and the M-BOM"
+output: "M-BOM draft and open items"
+review: "The engineer picks the products for the open lines"

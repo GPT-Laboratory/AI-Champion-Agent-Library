@@ -7,12 +7,14 @@ import type { PageServerLoad } from './$types'
 import { warmForSession } from '$lib/server/tryitout/service'
 import { loadTryItOutExample } from '$lib/server/tryItOutExample'
 import { pipelinesOf } from '$lib/server/pipelines'
+import { loadAgentFlow } from '$lib/server/agentFlow'
+import type { AgentFlow } from '$lib/agentFlow'
 import { hasSkill } from '$lib/server/skillBundle'
 import type { TryItOutExample } from '$lib/tryItOutExample'
 import { related } from '$lib/server/search/index.js'
 import { sessionKey } from '$lib/server/tryitout/session'
 import { agentKindsEnabled } from '$lib/flags.js'
-import { mcpGeneratorData, mcpTesterData, specViewerData } from '$lib/pageFlags.js'
+import { customizationUiData, mcpGeneratorData, mcpTesterData, specViewerData } from '$lib/pageFlags.js'
 import { defaultKindInfo, effectiveTryItOutMode } from '$lib/spec/kinds.js'
 
 export const load: PageServerLoad = async ({ params, url, locals, cookies, getClientAddress }) => {
@@ -66,6 +68,14 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies, getCl
   const pipelines = effectiveMode === 'runnable' ? await pipelinesOf(row.slug) : []
   const skillDownload = await hasSkill(row.slug)
 
+  // "How this agent works" (docs/agent-flowcharts.md). Best effort: a broken flow.yaml must never break the page.
+  let flow: AgentFlow | null = null
+  try {
+    flow = await loadAgentFlow(row.slug, (s) => db.select({ title: agents.title }).from(agents).where(eq(agents.slug, s)).get()?.title ?? s)
+  } catch (err) {
+    console.warn('Agent flowchart not loaded:', (err as Error).message)
+  }
+
   // DISC-01: up to 4 related agents. Best effort; a failure must never break the detail page.
   let relatedAgents: { slug: string; title: string; summary: string; category: string | null }[] = []
   try {
@@ -104,8 +114,12 @@ export const load: PageServerLoad = async ({ params, url, locals, cookies, getCl
     ...(pipelines.length ? { pipelines } : {}),
     // Only an agent with a skill folder (data/tryitout-prompts/<slug>/SKILL.md) gets the key, for the download link.
     ...(skillDownload ? { skillDownload } : {}),
+    // Only an agent with a flow (data/tryitout-prompts/<slug>/flow.yaml) gets the key, for its flowchart.
+    ...(flow ? { flow } : {}),
     ...mcpGeneratorData(),
     ...mcpTesterData(),
+    // CUSTOMIZATION_UI (default off): the Customize button and the Customization Options box are hidden without it.
+    ...customizationUiData(),
   }
   // UI-04 (flag UI_SPEC_VIEWER): adds the `specViewer` key only when on; flag off adds nothing.
   const full = { ...base, ...specViewerData(base.agent) }

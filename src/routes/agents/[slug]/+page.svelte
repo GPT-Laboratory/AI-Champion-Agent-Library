@@ -7,6 +7,7 @@
   import CustomizeMenu from '$lib/components/CustomizeMenu.svelte'
   import SpecViewer from '$lib/components/SpecViewer.svelte'
   import TryItOutPanel from '$lib/components/TryItOutPanel.svelte'
+  import AgentFlowchart from '$lib/components/AgentFlowchart.svelte'
   import { TAILORABLE_FIELDS } from '$lib/config/tailorable-fields.js'
   import { safeHttpUrl } from '$lib/safeUrl.js'
   import type { PageData } from './$types'
@@ -121,7 +122,10 @@
           </a>
         {/if}
 
-        <CustomizeMenu generatorEnabled={data.mcpGeneratorEnabled === true} testerEnabled={data.mcpTesterEnabled === true} />
+        <!-- Hidden unless CUSTOMIZATION_UI is on (data.customizationUi); the menu itself is unchanged. -->
+        {#if data.customizationUi}
+          <CustomizeMenu generatorEnabled={data.mcpGeneratorEnabled === true} testerEnabled={data.mcpTesterEnabled === true} />
+        {/if}
       </div>
 
       {#if data.pipelines}
@@ -162,6 +166,12 @@
       {/if}
     </section>
 
+    {#if data.flow}
+      {#key agent.slug}
+        <AgentFlowchart flow={data.flow} title={agent.title} />
+      {/key}
+    {/if}
+
     <!-- Collapsible technical spec — collapsed by default (DETL-02) -->
     {#if kindInfo}
       <SystemMembers members={kindInfo.members} topology={kindInfo.topology} framework={kindInfo.framework} />
@@ -178,7 +188,8 @@
 
   <!-- Right column: Customization panel (DETL-03) -->
   <div class="lg:sticky lg:top-8 self-start">
-    {#if panelFields?.length !== 0 || panelFixed.length > 0}
+    <!-- Hidden unless CUSTOMIZATION_UI is on (data.customizationUi); the panel itself is unchanged. -->
+    {#if data.customizationUi && (panelFields?.length !== 0 || panelFixed.length > 0)}
       <CustomizationPanel
         fields={panelFields}
         fixed={panelFixed}

@@ -38,7 +38,7 @@ const baseAgent = {
 }
 
 async function renderPage(extra: Record<string, unknown>, open = true) {
-  const view = render(Page, { props: { data: { agent: baseAgent, openTryOut: false, ...extra } as never } })
+  const view = render(Page, { props: { data: { agent: baseAgent, openTryOut: false, customizationUi: true, ...extra } as never } })
   if (open) {
     await fireEvent.click(screen.getByRole('button', { name: /customize/i }))
     await tick()

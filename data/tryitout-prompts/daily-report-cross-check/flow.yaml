@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Daily report lines and a timesheet extract (CSV)"
+steps:
+  - "Finds the timesheet line for each report line"
+  - "Compares workers and hours, checks delays have a reason"
+  - "Gives each line a verdict and quotes the timesheet"
+output: "Verdict per report line and open items"
+review: "The site manager follows up the mismatches"

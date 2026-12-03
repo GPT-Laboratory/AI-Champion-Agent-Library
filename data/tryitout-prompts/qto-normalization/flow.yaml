@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Quantity take-off table (CSV)"
+steps:
+  - "Puts each quantity in a standard unit by lookup"
+  - "Fixes the number format and marks duplicates"
+  - "Gives each row a group and an issue code"
+tool_check: "adds up the totals per group and level and checks every row"
+output: "Normalised quantity table and totals"
+review: "The cost engineer confirms the rows with issues"

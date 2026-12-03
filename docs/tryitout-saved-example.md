@@ -18,6 +18,9 @@ a saved result always run the model.
 - **The result:** the job is otherwise an ordinary succeeded job. `result.md` is in the artifact, the agent's
   post-run tool check runs on it (badge "Checked by tool: matches", the report, and `ebom.xlsx` for the E-BOM agent),
   and the download and the result view work as for a model run.
+- **"Show example result":** hidden while the run's result is the saved example (from the moment the unchanged
+  example is run, and after a reload, read from the feed line above), since the same result is already shown. A run
+  on the model keeps it.
 - **In the pipeline:** step 1 with the example data and the example notes is answered the same way. The later steps
   get handed-over inputs, which are never an example, so they run the model.
 

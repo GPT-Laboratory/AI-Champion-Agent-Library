@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Change-order log and the change-order forms (CSV)"
+steps:
+  - "Finds the form for each log row"
+  - "Compares amount, currency, approval and signature"
+  - "Gives each row a verdict and quotes the form line"
+output: "Verdict per change order and open items"
+review: "The reviewer follows up the flagged change orders"

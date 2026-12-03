@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Pipe segment list (CSV)"
+steps:
+  - "Copies the length of each segment"
+  - "Groups segments into spools and cut groups"
+  - "Marks what a tool still has to calculate"
+output: "Cut list, spool groups and cut groups"
+review: "The fabricator checks the cut list"

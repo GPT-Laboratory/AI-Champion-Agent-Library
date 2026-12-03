@@ -1,4 +1,4 @@
-import { mcpGeneratorEnabled, mcpTesterEnabled, uiSpecViewerEnabled } from '$lib/flags.js'
+import { customizationUiEnabled, mcpGeneratorEnabled, mcpTesterEnabled, uiSpecViewerEnabled } from '$lib/flags.js'
 import { buildSpecText, type SpecRowLike } from '$lib/specViewer.js'
 
 /** UI-04: the key exists only when UI_SPEC_VIEWER is on, so flag-off data is unchanged. */
@@ -24,4 +24,12 @@ export function mcpTesterData(
   env: Record<string, string | undefined> = process.env
 ): { mcpTesterEnabled?: true } {
   return mcpTesterEnabled(env) ? { mcpTesterEnabled: true } : {}
+}
+
+/** The key exists only when CUSTOMIZATION_UI is on, so flag-off data is unchanged (the Customize button and the
+ * Customization Options box stay hidden). */
+export function customizationUiData(
+  env: Record<string, string | undefined> = process.env
+): { customizationUi?: true } {
+  return customizationUiEnabled(env) ? { customizationUi: true } : {}
 }

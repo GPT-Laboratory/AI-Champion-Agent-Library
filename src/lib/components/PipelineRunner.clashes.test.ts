@@ -115,6 +115,28 @@ describe('PipelineRunner: clashes to RFIs', () => {
     expect(button(container, 'Approve and continue')).toBeUndefined()
   })
 
+  it('the findings view is open and follows every edit; the visitor\u2019s open or closed choice is kept', async () => {
+    const { container } = render(PipelineRunner, { props: { pipeline } })
+    await fireEvent.click(button(container, 'Run the pipeline')!)
+    await finishJob()
+    const view = () => Array.from(container.querySelectorAll('details')).find((d) => d.textContent?.includes('View the findings as they will be handed over'))!
+    expect(view().open).toBe(true)
+    expect(view().textContent).toContain('Nothing yet: these are the findings as the clash-patterns tool wrote them.')
+    const findings = container.querySelector('#pipeline-findings') as HTMLTextAreaElement
+    const edited = findings.value.replace(/^(F-02 \|.*\| )none$/m, '$1Can riser RS-3 move 200 mm east?').split('\n').filter((l) => !l.startsWith('F-01')).join('\n')
+    await fireEvent.input(findings, { target: { value: edited } })
+    const cells = Array.from(view().querySelectorAll('td')).map((td) => td.textContent?.trim())
+    expect(cells).toContain('Can riser RS-3 move 200 mm east?')
+    expect(cells).toContain('deleted')
+    expect(view().textContent).not.toContain('Nothing yet')
+    expect(container.textContent).toContain('F-01 (deleted here): CL-001, CL-002, CL-003 share Supply duct SD-12')
+    // Closed by the visitor, it stays closed while the edits go on, and still follows them.
+    view().open = false
+    await fireEvent.input(findings, { target: { value: edited.replace('200 mm', '300 mm') } })
+    expect(view().open).toBe(false)
+    expect(view().textContent).toContain('Can riser RS-3 move 300 mm east?')
+  })
+
   it('has no axe violations at the gate', async () => {
     const { container } = render(PipelineRunner, { props: { pipeline } })
     await fireEvent.click(button(container, 'Run the pipeline')!)

@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Ventilation design data and requirement rows (CSV)"
+steps:
+  - "Finds the design value for each room and requirement"
+  - "Compares the value and unit with the requirement"
+  - "Gives a verdict: compliant, deviation or not stated"
+tool_check: "works out every verdict itself and compares the result line by line"
+output: "Verdict per requirement and open items"
+review: "The engineer decides on deviations and missing data"

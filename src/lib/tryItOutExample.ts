@@ -13,3 +13,6 @@ export interface TryItOutExample {
   /** Optional wording for the panel: the task and file field labels, a hint under the task, the task placeholder. */
   labels?: { task?: string; file?: string; hint?: string; placeholder?: string }
 }
+
+/** The feed line of a job answered from the saved example (src/lib/server/tryitout/savedExample.ts). */
+export const SAVED_EXAMPLE_EVENT = 'example input unchanged: showing the saved example result (no model call, no tokens used)'

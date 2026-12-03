@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Element properties from the model and a class excerpt (CSV)"
+steps:
+  - "Checks each element's class against the excerpt"
+  - "Proposes a corrected class with the evidence"
+  - "Says how sure it is and marks what needs review"
+output: "Repair proposal per element"
+review: "The BIM coordinator accepts or rejects each repair"

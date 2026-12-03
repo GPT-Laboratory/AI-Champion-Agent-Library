@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Safety observations and a category table"
+steps:
+  - "Finds the first keyword of the category table in each observation"
+  - "Copies that keyword's category and severity hint"
+  - "Flags observations that need a closer look"
+output: "Category per observation and open items"
+review: "The safety officer confirms the categories"

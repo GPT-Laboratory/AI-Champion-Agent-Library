@@ -128,7 +128,10 @@ What the runner does with a hand-over:
   - `text` is the next agent's input file, named `fileName`.
   - `text: ''` with `problems` shows the problems and hides "Approve and continue". Use it for anything the next
     agent cannot read: check the text with that agent's own parser, as `sourcingUpload` does.
-  - `views` are collapsed "View …" sections at the gate, e.g. the next input together with its reference data.
+  - `views` are "View …" sections at the gate, e.g. the next input together with its reference data. They are
+    collapsed unless marked `open: true`, and worked out again on every edit like the rest of `build`, so a view of
+    the edited fields follows the edits (the clash gate's findings view does). The visitor's own open or closed
+    choice is kept while they edit.
 - **`startFields`** are drawn with the pipeline's inputs, before anything runs (`ctx.prev` is empty there).
 - **`skipsPrevious(ctx)`**: when it returns true, the agent before the gate is not run (status "Skipped"), and the
   gate passes at once with its defaults. Use it when the data already holds what that agent would write. The
