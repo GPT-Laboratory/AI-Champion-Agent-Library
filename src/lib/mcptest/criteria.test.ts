@@ -261,6 +261,10 @@ describe('no pre-existing test file was modified by Phase 15', () => {
     // Catalog cleanup (850b295): removing 8 placeholder agents changed the hard-coded catalog fixtures in these two tests.
     'scripts/set-try-it-out-mode.test.ts',
     'src/lib/server/tryItOutPrompts.test.ts',
+    // Customization UI hidden behind CUSTOMIZATION_UI (default off, decided 2026-12-03): these tests of the Customize
+    // button and the Customization Options box now render the page with the flag on (customizationUi: true).
+    'src/routes/agents/customize-button.test.ts',
+    'src/lib/components/customization.systems.kinds.test.ts',
   ]
   it('git diff --diff-filter=M against the baseline lists no test file', () => {
     let start = ''

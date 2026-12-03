@@ -47,5 +47,5 @@ export async function savedExampleFor(
   return { text: ex.result.text, label: ex.result.label }
 }
 
-/** The feed line of a job answered from the saved example. */
-export const SAVED_EXAMPLE_EVENT = 'example input unchanged: showing the saved example result (no model call, no tokens used)'
+/** The feed line of a job answered from the saved example (shared with the panel, which reads it). */
+export { SAVED_EXAMPLE_EVENT } from '../../tryItOutExample'

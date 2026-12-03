@@ -53,7 +53,7 @@ afterEach(() => {
 describe('UI_SPEC_VIEWER flag off', () => {
   it('detail page DOM is byte-identical to the pre-flag baseline', () => {
     delete process.env.UI_SPEC_VIEWER
-    const { container } = render(Page, { props: { data: { agent: baseAgent, openTryOut: false, related: [] } as never } })
+    const { container } = render(Page, { props: { data: { agent: baseAgent, openTryOut: false, related: [], customizationUi: true } as never } })
     const baseline = readFileSync(resolve(process.cwd(), 'src/routes/agents/__fixtures__/detail-flag-off.html'), 'utf8')
     // Svelte emits one empty `<!---->` anchor (plus a whitespace text node) for any `{#if}`;
     // it is inert, so compare with anchors and whitespace normalised. Everything else is exact.

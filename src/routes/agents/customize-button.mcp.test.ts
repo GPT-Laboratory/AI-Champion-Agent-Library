@@ -39,7 +39,7 @@ const baseAgent = {
 }
 
 async function openCustomize(extra: Record<string, unknown>) {
-  render(Page, { props: { data: { agent: baseAgent, openTryOut: false, ...extra } as never } })
+  render(Page, { props: { data: { agent: baseAgent, openTryOut: false, customizationUi: true, ...extra } as never } })
   await fireEvent.click(screen.getByRole('button', { name: /customize/i }))
   await tick()
   await tick()

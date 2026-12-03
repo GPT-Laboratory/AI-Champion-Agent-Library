@@ -30,7 +30,7 @@ const baseAgent = {
 
 function renderPage(overrides: Partial<typeof baseAgent>) {
   return render(Page, {
-    props: { data: { agent: { ...baseAgent, ...overrides }, openTryOut: false } },
+    props: { data: { agent: { ...baseAgent, ...overrides }, openTryOut: false, customizationUi: true } },
   })
 }
 

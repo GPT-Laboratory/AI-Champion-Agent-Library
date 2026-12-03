@@ -9,6 +9,17 @@ export function agentKindsEnabled(
   return typeof v === 'string' && TRUTHY.has(v.trim().toLowerCase())
 }
 
+/**
+ * Customization UI flag (CUSTOMIZATION_UI), default off: the Customize button and the Customization Options box on an
+ * agent page are hidden while it is off (decided 2026-12-03: not to be implemented soon). Nothing is removed.
+ */
+export function customizationUiEnabled(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  const v = env.CUSTOMIZATION_UI
+  return typeof v === 'string' && TRUTHY.has(v.trim().toLowerCase())
+}
+
 /** Phase 14 MCP generator flag (MCP_GENERATOR), default off. */
 export function mcpGeneratorEnabled(
   env: Record<string, string | undefined> = process.env

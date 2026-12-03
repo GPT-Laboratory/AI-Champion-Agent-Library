@@ -3,7 +3,7 @@
   import { submitJob, subscribeProgress, downloadArtifact } from '$lib/tryItOut'
   import type { JobEvent, JobStatus } from '$lib/tryItOut'
   import { readJobIdFromUrl, writeJobIdToUrl, clearJobIdFromUrl } from '$lib/tryItOutSession'
-  import type { TryItOutExample } from '$lib/tryItOutExample'
+  import { SAVED_EXAMPLE_EVENT, type TryItOutExample } from '$lib/tryItOutExample'
   import { fetchJobCheck, fetchResultFiles, saveBytes, type ResultBundle } from '$lib/tryItOutResult'
   import type { JobCheck } from '$lib/tryItOutCheck'
   import { XLSX_MIME } from '$lib/xlsx'
@@ -33,6 +33,8 @@
     example?.result != null && task.trim() === example.task.trim() && (example.file ? usingExampleFile : file === null),
   )
   let fileInputEl: HTMLInputElement | null = $state(null)
+  // The run just started was the unchanged example (until its feed says so, see answeredFromExample).
+  let ranUnchangedExample = $state(false)
 
   // Hand-over (src/lib/handoff.ts): this agent's result can go on to another agent; or this panel received one.
   const handoff = untrack(() => HANDOFFS.get(agentId) ?? null)
@@ -76,6 +78,9 @@
   }
   let status = $state<JobStatus | 'idle'>('idle')
   let events = $state<JobEvent[]>([])
+  // The job was answered from the saved example (its feed says so; also after a reload of the page): its result below
+  // is the example result, so "Show example result" is hidden while that result is shown.
+  let answeredFromExample = $derived(events.some((e) => e.summary === SAVED_EXAMPLE_EVENT))
   let error = $state<string | null>(null)
   let jobId = $state<string | null>(null)
 
@@ -159,6 +164,7 @@
     status = 'queued'
     clearJobIdFromUrl() // a stale id must never be live while a new job is in flight
 
+    ranUnchangedExample = unchangedExample
     lastRunUpload = file ? await file.text() : task
     const result = await submitJob(agentId, task, file)
     jobId = result.jobId
@@ -291,8 +297,8 @@
     </p>
   {/if}
 
-  {#if example?.result}
-    <details class="mt-4">
+  {#if example?.result && !((ranUnchangedExample && inFlight) || (answeredFromExample && status !== 'failed'))}
+    <details class="mt-4" data-testid="tryitout-example-result">
       <summary class="cursor-pointer text-sm font-medium text-indigo-600">Show example result (no model call)</summary>
       <p class="mt-2 text-xs text-gray-600">{example.result.label}</p>
       <ResultView text={example.result.text} label="Example result" excelName={`${agentId}-example-result.xlsx`} />

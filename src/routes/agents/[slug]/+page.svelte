@@ -122,7 +122,10 @@
           </a>
         {/if}
 
-        <CustomizeMenu generatorEnabled={data.mcpGeneratorEnabled === true} testerEnabled={data.mcpTesterEnabled === true} />
+        <!-- Hidden unless CUSTOMIZATION_UI is on (data.customizationUi); the menu itself is unchanged. -->
+        {#if data.customizationUi}
+          <CustomizeMenu generatorEnabled={data.mcpGeneratorEnabled === true} testerEnabled={data.mcpTesterEnabled === true} />
+        {/if}
       </div>
 
       {#if data.pipelines}
@@ -185,7 +188,8 @@
 
   <!-- Right column: Customization panel (DETL-03) -->
   <div class="lg:sticky lg:top-8 self-start">
-    {#if panelFields?.length !== 0 || panelFixed.length > 0}
+    <!-- Hidden unless CUSTOMIZATION_UI is on (data.customizationUi); the panel itself is unchanged. -->
+    {#if data.customizationUi && (panelFields?.length !== 0 || panelFixed.length > 0)}
       <CustomizationPanel
         fields={panelFields}
         fixed={panelFixed}
