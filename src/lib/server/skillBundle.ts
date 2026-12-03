@@ -20,7 +20,7 @@ import { TEMPLATE_HOST, type AgentCard } from '$lib/a2a/agentCard'
 
 export const SKILL_HELPERS_DIR = process.env.SKILL_HELPERS_DIR ?? join(process.cwd(), 'skill-helpers')
 /** Files of the prompt folder that are site configuration, not part of the skill. */
-const SITE_ONLY = new Set(['example.yaml'])
+const SITE_ONLY = new Set(['example.yaml', 'flow.yaml'])
 
 /** True when the skill text says it adapts a DDC skill (its credit line), so the zip carries the DDC licence. */
 export const adaptsDdc = (skill: string): boolean => /\bDDC skills?\b/i.test(skill) && !/No DDC basis/i.test(skill)

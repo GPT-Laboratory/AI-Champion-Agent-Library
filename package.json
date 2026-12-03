@@ -53,6 +53,7 @@
     "axe-core": "^4.14.0",
     "drizzle-kit": "^0.31.11",
     "jsdom": "^29.1.1",
+    "mermaid": "^12.4.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Clash report from the coordination model (CSV)"
+steps:
+  - "Answers four yes/no tests for each clash"
+  - "Reads the priority from a fixed table"
+  - "Looks up the resolution type and who should resolve it"
+output: "Prioritised clash list, one row per clash"
+tool_after: "groups the open clashes that share an element into findings for RFIs"
+review: "The BIM coordinator confirms priorities and owners"

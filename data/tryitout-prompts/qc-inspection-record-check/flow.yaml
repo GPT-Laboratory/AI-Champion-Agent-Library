@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Inspection records (CSV)"
+steps:
+  - "Checks each record for a result, sign-off and defect details"
+  - "Applies the hold-point rule"
+  - "Looks up the verdict and lists incomplete records"
+output: "Verdict per record and an attention list"
+review: "The quality engineer completes the records"

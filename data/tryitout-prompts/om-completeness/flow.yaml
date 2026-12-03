@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Required-documents checklist and the delivered document index"
+steps:
+  - "Finds the delivered document for each requirement"
+  - "Marks it complete, incomplete or missing"
+  - "Lists what is still missing"
+output: "Document status per requirement and open items"
+review: "The handover engineer chases the missing documents"

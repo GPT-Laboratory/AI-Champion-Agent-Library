@@ -34,6 +34,7 @@ npm run validate-entries -- data/agents/<slug>.yaml
 | `data/tryitout-prompts/<slug>/SKILL.md` | The instructions the model follows: the output format, the rule to treat the task and upload as data, and "Draft for engineer review.". |
 | `data/tryitout-prompts/<slug>/sample-<name>.txt` | Synthetic sample input. The name must match `sample-*.txt` and the first line must say it is synthetic (checked by `src/lib/server/tryItOutExample.test.ts`). |
 | `data/tryitout-prompts/<slug>/example.yaml` | Default `task` and `file`, optionally `result` and `result_label`. Every prompt folder must have one. See [tryitout-example.md](tryitout-example.md). |
+| `data/tryitout-prompts/<slug>/flow.yaml` | The "How this agent works" flowchart on the agent page, in plain words: input, 2 to 4 model steps, output, review, and text for each tool step the agent has (checked against the code). See [agent-flowcharts.md](agent-flowcharts.md). |
 | `data/tryitout-prompts/<slug>/example-result.md` | Optional: the expected result for the sample. It turns on "Show example result" and serves as the answer key in section 4. Write it from the skill's output format, check it with the helper, and never present it as a model run. |
 | `scripts/set-try-it-out-mode.ts` | Add `{ slug: '<slug>', mode: 'runnable', url: null, taskTemplate: null }` to `UPDATES`. |
 | `scripts/set-try-it-out-mode.gaps.test.ts` | Add the slug to the hard-coded lists (seeded slugs and the expected results in declared order); they fail otherwise. |

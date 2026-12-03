@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Scope notes in your own words and the element facts"
+tool_before: "looks up which values of the data each note names"
+steps:
+  - "Turns each note that names one value into a scope rule"
+  - "Says why each other note cannot become a rule"
+tool_check: "checks every rule and shows which elements it excludes"
+output: "Scope rules for the E-BOM and the notes not used"
+review: "The estimator checks the rules before the E-BOM"

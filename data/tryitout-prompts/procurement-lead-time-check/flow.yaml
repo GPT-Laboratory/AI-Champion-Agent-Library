@@ -1,0 +1,11 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Items to buy with required dates and lead times"
+tool_before: "works out the order-by date and the days left for each item"
+steps:
+  - "Copies the tool's dates for each item"
+  - "Looks up the verdict: order now, order soon, ordered or incomplete"
+  - "Lists the items that need attention"
+tool_check: "checks every cell of the result"
+output: "Order status per item and an attention list"
+review: "The buyer decides what to order now"

@@ -7,6 +7,7 @@
   import CustomizeMenu from '$lib/components/CustomizeMenu.svelte'
   import SpecViewer from '$lib/components/SpecViewer.svelte'
   import TryItOutPanel from '$lib/components/TryItOutPanel.svelte'
+  import AgentFlowchart from '$lib/components/AgentFlowchart.svelte'
   import { TAILORABLE_FIELDS } from '$lib/config/tailorable-fields.js'
   import { safeHttpUrl } from '$lib/safeUrl.js'
   import type { PageData } from './$types'
@@ -161,6 +162,12 @@
         </div>
       {/if}
     </section>
+
+    {#if data.flow}
+      {#key agent.slug}
+        <AgentFlowchart flow={data.flow} title={agent.title} />
+      {/key}
+    {/if}
 
     <!-- Collapsible technical spec — collapsed by default (DETL-02) -->
     {#if kindInfo}

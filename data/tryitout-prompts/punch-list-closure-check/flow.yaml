@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Punch list with an as-of date"
+steps:
+  - "Checks each item's status, due date and verification"
+  - "Gives a verdict: closed and verified, unverified, overdue or open"
+  - "Gives the reason for each verdict"
+output: "Verdict per punch item and open items"
+review: "The engineer follows up the open and unverified items"

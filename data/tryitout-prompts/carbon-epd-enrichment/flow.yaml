@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Product list and an EPD excerpt (CSV)"
+steps:
+  - "Finds the matching EPD for each product"
+  - "Copies its carbon values per life-cycle stage"
+  - "Flags missing, ambiguous, expired or wrong-unit matches"
+tool_check: "adds up the carbon totals per stage and option and checks every row"
+output: "EPD mapping per product, totals and open items"
+review: "The engineer confirms the EPD choices"

@@ -1,0 +1,11 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Element facts from the model, the catalogue and scope rules"
+tool_before: "applies the scope rules and works out the outcome of every element"
+steps:
+  - "Copies each element's outcome: billed, excluded or review"
+  - "Proposes repairs for facts written the wrong way"
+  - "Lists what the estimator must look at"
+tool_check: "checks every row, adds up quantities and rounds them to whole pipe and duct lengths"
+output: "E-BOM rows, review list and an Excel file"
+review: "The estimator approves the E-BOM"

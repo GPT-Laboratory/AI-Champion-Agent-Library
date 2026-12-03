@@ -1,0 +1,9 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Findings table (from Clash Prioritization)"
+steps:
+  - "Writes one RFI draft per finding"
+  - "Copies location, priority, question and owner"
+  - "Lists what is still missing, such as drawings and dates"
+output: "RFI drafts, one per finding"
+review: "The coordinator completes and sends the RFIs"

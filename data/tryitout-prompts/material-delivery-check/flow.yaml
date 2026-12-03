@@ -1,0 +1,11 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Delivery lines with ordered and received quantities and dates"
+tool_before: "works out the missing quantity and the days late for each line"
+steps:
+  - "Copies the tool's figures for each line"
+  - "Looks up the verdict: complete, partial, late or not yet due"
+  - "Lists the lines that need attention"
+tool_check: "checks every cell of the result"
+output: "Delivery status per line and an attention list"
+review: "The site manager follows up late and partial deliveries"

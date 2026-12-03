@@ -1,0 +1,11 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "Warranty register with an as-of date"
+tool_before: "works out the end dates and the days remaining"
+steps:
+  - "Copies the tool's figures for each warranty"
+  - "Looks up the verdict: active, expiring, expired or incomplete"
+  - "Lists the warranties that need attention"
+tool_check: "checks every cell of the result"
+output: "Status per warranty and an attention list"
+review: "The handover engineer follows up"

@@ -1,0 +1,10 @@
+# How this agent works, in plain words: the flowchart on the agent page (docs/agent-flowcharts.md).
+# Which tool steps there are is checked against the code that runs them (src/lib/server/agentFlow.ts).
+input: "BMS point list, asset list and tag hints (CSV)"
+steps:
+  - "Finds the asset each point belongs to"
+  - "Proposes a tag and checks the unit against the hint"
+  - "Flags points that are unbound, ambiguous or in the wrong unit"
+tool_check: "compares each reading with its limits and checks every row of the table"
+output: "Point binding table and open items"
+review: "The engineer confirms the bindings and the open items"
