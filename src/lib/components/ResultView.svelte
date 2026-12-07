@@ -32,6 +32,12 @@
   }
   const headingTag = (level: number) => (level <= 2 ? 'h3' : level === 3 ? 'h4' : 'h5')
 
+  // A heading whose table is folded is the dropdown's label instead (the table block carries the same title).
+  const foldsNext = (bi: number): boolean => {
+    const next = blocks[bi + 1]
+    return blocks[bi].kind === 'heading' && next?.kind === 'table' && next.fold === true
+  }
+
   function downloadExcel() {
     if (excelName) saveBytes(excelName, xlsxBytes(tablesToSheets(blocks)), XLSX_MIME)
   }
@@ -41,6 +47,63 @@
   {#each runs as r}
     {#if r.t === 'code'}<code class="rounded bg-gray-100 px-1 font-mono text-[0.95em]">{r.v}</code>{:else if r.t === 'strong'}<strong>{r.v}</strong>{:else}{r.v}{/if}
   {/each}
+{/snippet}
+
+{#snippet tableView(b: Extract<Block, { kind: 'table' }>)}
+  {@const toned = mode === 'result' ? toneColumns(b.rows, b.header.length) : b.header.map(() => false)}
+  <div
+    class="max-h-96 overflow-auto rounded border border-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+    role="region"
+    tabindex="0"
+    aria-label={`${b.title ?? 'Table'}, ${b.rows.length} ${b.rows.length === 1 ? 'row' : 'rows'}`}
+  >
+    <table class="min-w-full border-collapse text-xs">
+      <thead class="sticky top-0 bg-gray-100">
+        <tr>
+          {#each b.header as h}
+            <th scope="col" class="whitespace-nowrap border-b border-gray-200 px-2 py-1 text-left font-semibold text-gray-700">{@render inline([{ t: 'text', v: h.replace(/`/g, '') }])}</th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each b.rows as row}
+          <tr class="odd:bg-white even:bg-gray-50">
+            {#each row as cell, ci}
+              {@const v = mode === 'result' ? verdictCell(cell) : null}
+              {@const tone = toned[ci] && !v ? cellTone(cell) : null}
+              <td class="border-b border-gray-100 px-2 py-1 align-top">
+                {#if v}<span class={`inline-block ${v.want.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.good}`}><span class="sr-only">{'tool: '}</span>{v.want}</span>
+                  <span class={`mt-0.5 inline-block ${v.got.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.bad}`}><span class="sr-only">{'agent: '}</span>{v.got}</span>{:else if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/snippet}
+
+{#snippet recordView(b: Extract<Block, { kind: 'table' }>)}
+  <div
+    class="overflow-x-auto rounded border border-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+    role="region"
+    tabindex="0"
+    aria-label={`${b.title ?? 'Record'}, ${b.rows.length} ${b.rows.length === 1 ? 'row' : 'rows'}`}
+  >
+    <table class="min-w-full border-collapse text-xs">
+      <tbody>
+        {#each b.rows as [k, val]}
+          {@const tone = cellTone(val)}
+          <tr class="odd:bg-white even:bg-gray-50">
+            <th scope="row" class="w-44 whitespace-nowrap border-b border-gray-100 px-2 py-1 text-left align-top font-medium text-gray-600">{k}</th>
+            <td class="border-b border-gray-100 px-2 py-1 align-top">
+              {#if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{val}</span>{:else}{@render inline(parseInline(val))}{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
 {/snippet}
 
 <div class="mt-2" role="group" aria-label={label}>
@@ -72,7 +135,9 @@
   {:else}
     <div class="space-y-3 text-sm text-gray-900">
       {#each blocks as b, bi (bi)}
-        {#if b.kind === 'heading'}
+        {#if foldsNext(bi)}
+          <!-- shown as the label of the folded table below -->
+        {:else if b.kind === 'heading'}
           <svelte:element this={headingTag(b.level)} class="pt-1 text-sm font-semibold text-gray-900">{@render inline(b.text)}</svelte:element>
         {:else if b.kind === 'note'}
           <p class="text-xs italic text-gray-600">{b.text}</p>
@@ -83,38 +148,17 @@
               <dd class="font-mono text-gray-900">{v}</dd>
             {/each}
           </dl>
+        {:else if b.kind === 'table' && b.record}
+          {@render recordView(b)}
+        {:else if b.kind === 'table' && b.fold}
+          <details data-testid="result-folded-table">
+            <summary class="cursor-pointer text-sm font-semibold text-gray-900">
+              {b.title ?? 'Table'} ({b.rows.length} {b.rows.length === 1 ? 'row' : 'rows'})
+            </summary>
+            <div class="mt-2">{@render tableView(b)}</div>
+          </details>
         {:else if b.kind === 'table'}
-          {@const toned = mode === 'result' ? toneColumns(b.rows, b.header.length) : b.header.map(() => false)}
-          <div
-            class="max-h-96 overflow-auto rounded border border-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
-            role="region"
-            tabindex="0"
-            aria-label={`${b.title ?? 'Table'}, ${b.rows.length} ${b.rows.length === 1 ? 'row' : 'rows'}`}
-          >
-            <table class="min-w-full border-collapse text-xs">
-              <thead class="sticky top-0 bg-gray-100">
-                <tr>
-                  {#each b.header as h}
-                    <th scope="col" class="whitespace-nowrap border-b border-gray-200 px-2 py-1 text-left font-semibold text-gray-700">{@render inline([{ t: 'text', v: h.replace(/`/g, '') }])}</th>
-                  {/each}
-                </tr>
-              </thead>
-              <tbody>
-                {#each b.rows as row}
-                  <tr class="odd:bg-white even:bg-gray-50">
-                    {#each row as cell, ci}
-                      {@const v = mode === 'result' ? verdictCell(cell) : null}
-                      {@const tone = toned[ci] && !v ? cellTone(cell) : null}
-                      <td class="border-b border-gray-100 px-2 py-1 align-top">
-                        {#if v}<span class={`inline-block ${v.want.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.good}`}><span class="sr-only">{'tool: '}</span>{v.want}</span>
-                          <span class={`mt-0.5 inline-block ${v.got.length > 40 ? 'max-w-md' : 'whitespace-nowrap'} rounded px-1.5 py-0.5 font-medium ${TONE.bad}`}><span class="sr-only">{'agent: '}</span>{v.got}</span>{:else if tone}<span class={`inline-block whitespace-nowrap rounded px-1.5 py-0.5 font-medium ${TONE[tone]}`}>{cell}</span>{:else}{@render inline(parseInline(cell))}{/if}
-                      </td>
-                    {/each}
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          </div>
+          {@render tableView(b)}
         {:else if b.kind === 'list'}
           {#if b.ordered}
             <ol class="ml-5 list-decimal space-y-0.5">{#each b.items as it}<li>{@render inline(it)}</li>{/each}</ol>
