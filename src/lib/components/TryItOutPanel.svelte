@@ -8,6 +8,7 @@
   import type { JobCheck } from '$lib/tryItOutCheck'
   import { XLSX_MIME } from '$lib/xlsx'
   import ResultView from './ResultView.svelte'
+  import { inputTemplate, inputTemplateName } from '$lib/inputTemplate'
   import { HANDOFFS, openAgentPage, openedByHandoff, storeHandoff, takeHandoff } from '$lib/handoff'
 
   interface Props {
@@ -28,6 +29,11 @@
   const taskRows = untrack(() => Math.min(10, Math.max(3, (example?.task ?? '').split('\n').length + 1)))
   let file = $state<File | null>(exampleFile())
   let usingExampleFile = $state(untrack(() => example?.file != null))
+  // The example's empty input template (src/lib/inputTemplate.ts): its sections and header rows without the data,
+  // a plain link so it downloads without a server call.
+  const templateHref = untrack(() =>
+    example?.file ? `data:text/plain;charset=utf-8,${encodeURIComponent(inputTemplate(example.file.text))}` : null,
+  )
   // The server answers the unchanged example from its saved result (src/lib/server/tryitout/savedExample.ts).
   let unchangedExample = $derived(
     example?.result != null && task.trim() === example.task.trim() && (example.file ? usingExampleFile : file === null),
@@ -274,6 +280,9 @@
         <button type="button" onclick={removeExampleFile} class="ml-2 rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Remove</button>
       {:else}
         <button type="button" onclick={useExampleFile} class="rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Use example file</button>
+      {/if}
+      {#if templateHref}
+        <a href={templateHref} download={inputTemplateName(agentId)} data-testid="tryitout-input-template" class="ml-2 rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Download empty template</a>
       {/if}
     </p>
     {/if}

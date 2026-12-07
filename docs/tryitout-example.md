@@ -40,6 +40,9 @@ File names are bare names in the same folder. Each file is capped at 200 KB, the
 - "View example input" shows the file, so the input format is visible: `# ` lines as notes, `key: value` lines as
   fields, and each CSV or `|`-separated section as a table under its `## ` heading. "Show raw text" shows the file
   exactly as it is.
+- "Download empty template", beside the attached file (and beside "Use example file" once it is removed), downloads
+  `<agent-id>-input-template.txt`: the example input's layout without its data, for the visitor's own rows. See
+  "Input template" below.
 - "Show example result" shows the saved result with its label, its tables as tables, and "Download tables as Excel
   (.xlsx)". It makes no request and no model call.
 - Run is unchanged: it always does a real run, with whatever task and file are in the form.
@@ -48,6 +51,21 @@ Agents without `example.yaml` get the panel as before.
 
 Running the example unchanged costs no tokens: the job is answered from the saved result (agents that have one;
 see [tryitout-saved-example.md](tryitout-saved-example.md)).
+
+## Input template
+
+Derived from the example file in the browser (`src/lib/inputTemplate.ts`), so it always matches it and needs no
+file of its own:
+
+- the example's `# ` notes become one note on how to fill the template in;
+- `## ` headings and blank lines are kept;
+- each section's header row (its first line with `,` or ` | ` between columns) is kept; its data rows are dropped;
+- settings before the header row keep their key with an empty value (`supplier: `, `as_of=`);
+- numbered lines (`rules:1: ...`) keep the first id with an empty text, to show their format;
+- any other example text is left out.
+
+`src/lib/inputTemplate.test.ts` checks every shipped example: each heading and header row is in its template, and
+no data row, setting value or SYNTHETIC SAMPLE note is.
 
 ## The result of a run
 
