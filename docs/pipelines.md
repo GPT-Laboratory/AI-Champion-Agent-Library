@@ -59,6 +59,17 @@ the two of riser RS-3 one HIGH finding, CL-007 has no penetration value (its que
 turn into a question), and the resolved CL-006 is left out. No finding has a question yet: that is the coordinator's
 part at the gate.
 
+## Live flowchart
+
+Every pipeline page shows the run as a flowchart beside the steps (on the right on wide screens, below the steps on
+narrow ones; it stays in view while the page scrolls). The stages are the inputs, each agent step, the tool and your
+approval between two steps, and the drafts at the end, coloured like the agent flowchart (blue the model, green a tool,
+amber you, grey data). The stage the run is at is outlined and marked "Now" (`aria-current="step"`): the inputs before
+the run, a running step, a hand-over waiting for your approval, the drafts when the run is done, or the stage where
+it failed or stopped. A finished step shows its tool check, and each stage links to its part of the page while that
+part is shown. The states come from `src/lib/pipeline/pipelineFlow.ts` (pure, tested in `pipelineFlow.test.ts`); the
+chart is `src/lib/components/PipelineFlowchart.svelte`, plain HTML rather than Mermaid so it follows every change at once.
+
 ## Notes
 
 - The steps run in the visitor's session one after the other; on the container path each step warms its own
