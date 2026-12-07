@@ -6,7 +6,7 @@
   import { buildCatalogParams, truncateQuery } from '$lib/catalogUrl'
   import Pagination from '$lib/components/Pagination.svelte'
   import type { PageData } from './$types'
-
+  import catalogBanner from './NeonIsometricCircuitCity.png'
   let { data }: { data: PageData } = $props()
 
   // Filter state is derived from the server-provided URL params, so it re-seeds whenever
@@ -102,7 +102,17 @@
   <title>Agent Catalog — AIC Agent Library</title>
 </svelte:head>
 
-<h1 class="text-3xl font-semibold text-gray-900 mb-6">Agent Catalog</h1>
+<div class="relative mb-6 flex items-center sm:-mt-8 sm:min-h-24">
+  <h1 class="relative z-10 text-3xl font-semibold text-gray-900">
+    Agent Catalog
+  </h1>
+  <img
+    src={catalogBanner}
+    alt=""
+    class="pointer-events-none absolute inset-y-0 hidden h-full w-[45cqw] object-cover sm:block"
+    style="right: calc(50% - 50cqw); mask-image: linear-gradient(to right, transparent, black 28%);"
+  />
+</div>
 
 {#key searchKey}
   <SearchBar
