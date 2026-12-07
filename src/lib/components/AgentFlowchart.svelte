@@ -65,7 +65,7 @@
     </ol>
   {:else}
     <details class="mt-2">
-      <summary class="cursor-pointer text-sm font-medium text-indigo-600">Text version</summary>
+      <summary class="cursor-pointer text-sm font-medium text-[#246078]">Text version</summary>
       <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-gray-800" data-testid="agent-flow-text">
         {#each lines as l}<li><span class="text-xs text-gray-500">{ACTOR_LABEL[l.actor]}:</span> {l.text}</li>{/each}
       </ol>
