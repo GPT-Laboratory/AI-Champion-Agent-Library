@@ -6,7 +6,7 @@
   const appVersion = import.meta.env.VITE_APP_VERSION
 </script>
 
-<div class="min-h-screen bg-white">
+<div class="min-h-screen bg-white [container-type:inline-size]">
   <a
     href="#main-content"
     class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"

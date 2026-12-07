@@ -35,7 +35,7 @@
     <p class="mb-2"><KindBadge kind={agent.kind} framework={agent.framework ?? null} /></p>
   {/if}
   {#if agent.category}
-    <p class="text-xs text-indigo-600 font-medium mb-2">{agent.category}</p>
+    <p class="text-xs text-[#246078] font-medium mb-2">{agent.category}</p>
   {/if}
   <p class="text-sm text-gray-600 line-clamp-3">{agent.summary}</p>
   {#if agent.tags.length > 0}
@@ -48,7 +48,7 @@
   <div class="mt-auto flex items-center gap-4 pt-5">
     <a
       href="/agents/{agent.slug}"
-      class="inline-flex min-h-[44px] items-center text-sm font-medium text-gray-700 hover:text-indigo-700 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600"
+      class="inline-flex min-h-[44px] items-center text-sm font-medium text-[#043B54] hover:text-[#246078] hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600"
       aria-label="View details: {agent.title}"
     >
       View details
@@ -56,7 +56,7 @@
     {#if agent.tryItOutMode === 'runnable'}
       <a
         href="/agents/{agent.slug}?tryout=1#try-out"
-        class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+        class="rounded-lg bg-[#043B54] px-3 py-2 text-sm font-medium text-white hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
         aria-label="Try out {agent.title}"
       >
         Try out
@@ -82,7 +82,7 @@
         checked={compare.checked}
         disabled={compare.disabled}
         onchange={(e) => compare.onchange(e.currentTarget.checked)}
-        class="h-5 w-5 focus-visible:ring-2 focus-visible:ring-indigo-600"
+        class="h-5 w-5 focus-visible:ring-2 focus-visible:ring-[#246078]"
       />
       <span>Compare <span class="sr-only">{agent.title}</span></span>
     </label>

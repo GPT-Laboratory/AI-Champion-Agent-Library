@@ -228,7 +228,7 @@
     rows={taskRows}
     aria-describedby={example?.labels?.hint ? 'tryitout-hint' : undefined}
     placeholder={example?.labels?.placeholder ?? 'Describe the task you want this agent to do…'}
-    class="w-full rounded border border-gray-500 bg-white px-3 py-2 text-sm text-gray-900 focus-visible:ring-2 focus-visible:ring-indigo-600"
+    class="w-full rounded border border-gray-500 bg-white px-3 py-2 text-sm text-gray-900 focus-visible:ring-2 focus-visible:ring-[#246078]"
     value={task}
     oninput={(e) => (task = e.currentTarget.value)}
   ></textarea>
@@ -242,7 +242,7 @@
     id="tryitout-file"
     type="file"
     bind:this={fileInputEl}
-    class="block w-full rounded border border-gray-500 bg-white px-3 py-2 text-sm text-gray-600 focus-visible:ring-2 focus-visible:ring-indigo-600"
+    class="block w-full rounded border border-gray-500 bg-white px-3 py-2 text-sm text-gray-600 focus-visible:ring-2 focus-visible:ring-[#246078]"
     onchange={(e) => {
       file = e.currentTarget.files?.[0] ?? null
       usingExampleFile = false
@@ -251,16 +251,16 @@
   />
 
   {#if received && file}
-    <div class="mt-2 rounded border border-indigo-200 bg-indigo-50 p-3 text-sm text-gray-900" role="status">
+    <div class="mt-2 rounded border border-[#C9DCE4] bg-[#EDF5F7] p-3 text-sm text-gray-900" role="status">
       <p>{received.note}</p>
       <p class="mt-1">
         Attached: <span class="font-mono">{received.fileName}</span>
         {#if example?.file}
-          <button type="button" onclick={useExampleFile} class="ml-2 rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Use the example file instead</button>
+          <button type="button" onclick={useExampleFile} class="ml-2 rounded text-[#246078] hover:underline focus-visible:ring-2 focus-visible:ring-[#246078]">Use the example file instead</button>
         {/if}
       </p>
       <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-medium text-indigo-600">View the handed-over input</summary>
+        <summary class="cursor-pointer text-sm font-medium text-[#246078]">View the handed-over input</summary>
         <ResultView text={received.text} mode="input" label="Handed-over input" />
       </details>
     </div>
@@ -271,14 +271,14 @@
     <p class="mt-2 text-sm text-gray-700">
       {#if usingExampleFile}
         Attached: <span class="font-mono">{example.file.name}</span> (example input)
-        <button type="button" onclick={removeExampleFile} class="ml-2 rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Remove</button>
+        <button type="button" onclick={removeExampleFile} class="ml-2 rounded text-[#246078] hover:underline focus-visible:ring-2 focus-visible:ring-[#246078]">Remove</button>
       {:else}
-        <button type="button" onclick={useExampleFile} class="rounded text-indigo-600 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-600">Use example file</button>
+        <button type="button" onclick={useExampleFile} class="rounded text-[#246078] hover:underline focus-visible:ring-2 focus-visible:ring-[#246078]">Use example file</button>
       {/if}
     </p>
     {/if}
     <details class="mt-3">
-      <summary class="cursor-pointer text-sm font-medium text-indigo-600">View example input ({example.file.name})</summary>
+      <summary class="cursor-pointer text-sm font-medium text-[#246078]">View example input ({example.file.name})</summary>
       <ResultView text={example.file.text} mode="input" label="Example input" />
     </details>
   {/if}
@@ -287,7 +287,7 @@
     type="button"
     disabled={inFlight || task.trim() === ''}
     onclick={run}
-    class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+    class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded bg-[#043B54] px-4 py-2 text-sm font-semibold text-white hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-[#246078] disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
   >
     {inFlight ? 'Running…' : 'Run'}
   </button>
@@ -299,14 +299,14 @@
 
   {#if example?.result && !((ranUnchangedExample && inFlight) || (answeredFromExample && status !== 'failed'))}
     <details class="mt-4" data-testid="tryitout-example-result">
-      <summary class="cursor-pointer text-sm font-medium text-indigo-600">Show example result (no model call)</summary>
+      <summary class="cursor-pointer text-sm font-medium text-[#246078]">Show example result (no model call)</summary>
       <p class="mt-2 text-xs text-gray-600">{example.result.label}</p>
       <ResultView text={example.result.text} label="Example result" excelName={`${agentId}-example-result.xlsx`} />
       {#if handoff && example.file && handoff.build(example.file.text, example.result.text)}
         <button
           type="button"
           onclick={() => handOver(example!.file!.text, example!.result!.text)}
-          class="mt-3 inline-flex items-center gap-2 min-h-[44px] rounded border border-indigo-600 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-600"
+          class="mt-3 inline-flex items-center gap-2 min-h-[44px] rounded border border-[#246078] bg-white px-4 py-2 text-sm font-semibold text-[#246078] hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-[#246078]"
         >
           {handoff.label} <span aria-hidden="true">→</span>
         </button>
@@ -338,7 +338,7 @@
     <button
       type="button"
       onclick={() => downloadArtifact(jobId!)}
-      class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600"
+      class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded bg-[#043B54] px-4 py-2 text-sm font-semibold text-white hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-[#246078]"
     >
       Download results
     </button>
@@ -348,7 +348,7 @@
         <button
           type="button"
           onclick={() => saveBytes(sh.name, sh.bytes, XLSX_MIME)}
-          class="ml-2 mt-4 inline-flex items-center gap-2 min-h-[44px] rounded border border-indigo-600 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-600"
+          class="ml-2 mt-4 inline-flex items-center gap-2 min-h-[44px] rounded border border-[#246078] bg-white px-4 py-2 text-sm font-semibold text-[#043B54] hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-[#246078]"
         >
           Download {sh.name}
         </button>
@@ -372,7 +372,7 @@
       <p class="mt-6 mb-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">Result</p>
       {#each bundle.texts as f, i (f.name)}
         <details class="mt-2" open={i === 0}>
-          <summary class="cursor-pointer text-sm font-medium text-indigo-600">{f.name}</summary>
+          <summary class="cursor-pointer text-sm font-medium text-[#246078]">{f.name}</summary>
           <ResultView
             text={f.text}
             mode={/\.csv$/i.test(f.name) ? 'input' : 'result'}
@@ -387,7 +387,7 @@
         <button
           type="button"
           onclick={() => handOver(lastRunUpload!, mainResult.text)}
-          class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded border border-indigo-600 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:ring-2 focus-visible:ring-indigo-600"
+          class="mt-4 inline-flex items-center gap-2 min-h-[44px] rounded border border-[#246078] bg-white px-4 py-2 text-sm font-semibold text-[#246078] hover:bg-[#246078] focus-visible:ring-2 focus-visible:ring-[#246078]"
         >
           {handoff.label} <span aria-hidden="true">→</span>
         </button>
