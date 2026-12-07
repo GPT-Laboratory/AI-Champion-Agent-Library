@@ -9,7 +9,11 @@ export type Inline = { t: 'text' | 'code' | 'strong'; v: string }
 
 export type Block =
   | { kind: 'heading'; level: number; text: Inline[] }
-  | { kind: 'table'; header: string[]; rows: string[][]; title: string | null }
+  /**
+   * `fold`: shown folded (a dropdown), e.g. an index table that repeats the details below it. `record`: one record of
+   * labelled lines (header `Field | Value`), shown with the labels as row headers and at full height.
+   */
+  | { kind: 'table'; header: string[]; rows: string[][]; title: string | null; fold?: true; record?: true }
   | { kind: 'list'; ordered: boolean; items: Inline[][] }
   | { kind: 'code'; text: string }
   | { kind: 'lines'; lines: Inline[][] }
@@ -25,6 +29,13 @@ const LIST_ITEM = /^\s*(?:([-*+])|(\d{1,3})[.)])\s+(.*)$/
 const SEPARATOR_CELL = /^:?-{1,}:?$/
 // `key: value` or `key=value`; the key is one word, so "rules:1: ..." and CSV rows are not fields.
 const FIELD = /^([A-Za-z_][A-Za-z0-9_]{0,40})\s*(?::\s|=)\s*(.*)$/
+// A labelled line in a result, e.g. `Source finding: F-01 (clash_ids: CL-001)`: a capitalised label of up to 40
+// characters (words, no digits, no colon), a colon, a value. Three or more in a row are a record, shown as a two-column
+// table. Lines keyed by a row id (`D-02: partial`) have digits in the label and stay lines.
+const RESULT_FIELD = /^([A-Z][A-Za-z ()/'-]{0,39}?):\s+(\S.*)$/
+const MIN_RECORD_LINES = 3
+// Sections whose table only indexes the details below it; shown folded.
+const FOLDED_TITLE = /^index$/i
 
 /** Splits one Markdown table row on `|`, honouring `\|` and code spans. */
 export function splitPipeRow(line: string, outerPipes = true): string[] {
@@ -137,9 +148,10 @@ export function parseDocument(text: string, mode: ParseMode = 'result'): Block[]
     if (para.length) blocks.push({ kind: 'lines', lines: para })
     para = []
   }
-  const pushTable = (header: string[], rows: string[][]) => {
+  const pushTable = (header: string[], rows: string[][], record = false) => {
     flush()
-    blocks.push({ kind: 'table', ...rectangular(header, rows), title })
+    const fold = mode === 'result' && title !== null && FOLDED_TITLE.test(title)
+    blocks.push({ kind: 'table', ...rectangular(header, rows), title, ...(fold ? { fold: true as const } : {}), ...(record ? { record: true as const } : {}) })
   }
 
   let i = 0
@@ -233,6 +245,21 @@ export function parseDocument(text: string, mode: ParseMode = 'result'): Block[]
       }
       blocks.push({ kind: 'fields', rows })
       continue
+    }
+
+    // A record in a result (e.g. one RFI draft): three or more labelled lines in a row become a Field | Value table.
+    if (mode === 'result' && RESULT_FIELD.test(trimmed)) {
+      const rows: string[][] = []
+      let j = i
+      for (let m = RESULT_FIELD.exec(lines[j]?.trim() ?? ''); j < lines.length && m; m = RESULT_FIELD.exec(lines[j]?.trim() ?? '')) {
+        rows.push([m[1], m[2]])
+        j++
+      }
+      if (rows.length >= MIN_RECORD_LINES) {
+        pushTable(['Field', 'Value'], rows, true)
+        i = j
+        continue
+      }
     }
 
     const li = LIST_ITEM.exec(line)

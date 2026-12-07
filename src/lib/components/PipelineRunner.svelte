@@ -9,6 +9,8 @@
   import type { JobCheck } from '$lib/tryItOutCheck'
   import { XLSX_MIME } from '$lib/xlsx'
   import ResultView from './ResultView.svelte'
+  import PipelineFlowchart from './PipelineFlowchart.svelte'
+  import { pipelineFlow } from '$lib/pipeline/pipelineFlow'
   import { HANDOVERS, initialValues, setField, type Built, type GateContext, type GateField, type HandOver, type Messages, type Values } from '$lib/pipeline/handovers'
 
   interface Step {
@@ -113,6 +115,19 @@
   }
   let gateBuilt: Built | null = $derived(gateAt === null ? null : gates[gateAt].build(ctxFor(gateAt), values[gateAt]))
   let skipsFirst = $derived(gates[0]?.skipsPrevious?.(startCtx(startValues)) ?? false)
+
+  // The live flowchart beside the steps (docs/pipelines.md, "Live flowchart"): every stage with where the run is now.
+  let flowStages = $derived(
+    pipelineFlow({
+      steps: p.steps,
+      gates: gates.map((g) => g.title),
+      phase,
+      runs: runs.map((r) => ({ status: r.status, check: r.check?.status ?? null })),
+      gateAt,
+      passed: passed.map(Boolean),
+      stopReason,
+    }),
+  )
 
   /** One agent step as a Try It Out job: submit, follow it to the end, then load its files and tool check. */
   async function runStep(i: number): Promise<boolean> {
@@ -360,6 +375,8 @@
   {/if}
 {/snippet}
 
+<!-- The steps on the left; on wide screens the live flowchart stays in view on the right (below the steps on narrow ones). -->
+<div class="lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-6">
 <div class="space-y-4">
   {#if !allRunnable}
     <p class="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-900" role="alert">
@@ -454,4 +471,9 @@
       The pipeline is done. Every result above is a draft for expert review.
     </p>
   {/if}
+</div>
+
+<aside class="mt-6 lg:sticky lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+  <PipelineFlowchart stages={flowStages} />
+</aside>
 </div>

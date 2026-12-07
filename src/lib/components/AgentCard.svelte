@@ -20,7 +20,11 @@
   let { agent, compare }: Props = $props()
 </script>
 
-<article class="flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow motion-reduce:transition-none hover:shadow-md">
+<!-- The whole card opens the agent page: the "View details" link's ::after covers the card (one link, no nested
+     interactive elements, keyboard order unchanged). "Try out" and "Compare" sit above it (relative z-10) and keep
+     their own actions. -->
+
+<article class="relative flex h-full flex-col rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition-shadow motion-reduce:transition-none hover:shadow-md">
   <div class="flex items-start justify-between gap-2 mb-2">
     <h2 class="font-semibold text-gray-900 text-lg leading-snug">{agent.title}</h2>
     {#if agent.maturityStatus === 'production'}
@@ -66,7 +70,7 @@
         href={agent.tryItOutUrl}
         target="_blank"
         rel="noopener noreferrer"
-        class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+        class="relative z-10 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
         aria-label="Try out {agent.title} (opens in new tab)"
       >
         Try out
@@ -74,7 +78,7 @@
     {/if}
   </div>
   {#if compare}
-    <label class="mt-2 inline-flex min-h-[44px] items-center gap-2 text-sm text-gray-700">
+    <label class="relative z-10 mt-2 inline-flex min-h-[44px] items-center gap-2 text-sm text-gray-700">
       <input
         type="checkbox"
         name="agents"
